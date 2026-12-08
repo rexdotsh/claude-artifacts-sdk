@@ -1,0 +1,38 @@
+{
+  "name": "claude-artifacts-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read, publish and share Claude artifacts (claude.ai frames) with a claude.ai OAuth token",
+  "files": [
+    "src",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "bun run lint && bun run typecheck && bun test",
+    "fix": "oxlint --fix && oxfmt",
+    "lint": "oxfmt --check && oxlint",
+    "live": "bun live/check.ts",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.3",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "packageManager": "bun@1.4.4"
+}
