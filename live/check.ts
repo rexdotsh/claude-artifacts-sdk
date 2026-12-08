@@ -1,20 +1,24 @@
 import { isRecord, stringField } from "../src/guards.ts";
 import { readArtifact } from "../src/index.ts";
 
-type Fixture = { name: string; id: string; expect: string };
+/** `setup`: the manual step (in claude.ai) the expected outcome depends on. */
+type Fixture = { name: string; id: string; expect: string; setup: string | null };
 
 const parseFixtures = (value: unknown): Fixture[] => {
   if (!Array.isArray(value)) {
     throw new Error("live/fixtures.json must be a list");
   }
-  return value.map((item) => {
-    const name = isRecord(item) ? stringField(item, "name") : null;
-    const id = isRecord(item) ? stringField(item, "id") : null;
-    const expect = isRecord(item) ? stringField(item, "expect") : null;
+  return value.map((item: unknown) => {
+    if (!isRecord(item)) {
+      throw new Error(`bad fixture: ${JSON.stringify(item)}`);
+    }
+    const name = stringField(item, "name");
+    const id = stringField(item, "id");
+    const expect = stringField(item, "expect");
     if (name === null || id === null || expect === null) {
       throw new Error(`bad fixture: ${JSON.stringify(item)}`);
     }
-    return { name, id, expect };
+    return { name, id, expect, setup: stringField(item, "setup") };
   });
 };
 
@@ -34,13 +38,14 @@ const rows = await Promise.all(
     const detail = result.ok
       ? `${result.artifact.files.length} read, ${result.artifact.skipped.length} skipped`
       : result.message;
+    const pass = got === fixture.expect;
     return {
       name: fixture.name,
       expect: fixture.expect,
       got,
-      detail,
+      detail: pass || fixture.setup === null ? detail : `${detail} (setup done? ${fixture.setup})`,
       ms,
-      pass: got === fixture.expect,
+      pass,
     };
   }),
 );
