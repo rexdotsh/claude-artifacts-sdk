@@ -152,9 +152,8 @@ export const wireFiles = (
     }
     encoded.push(wired);
   }
-  return encoded.toSorted(
-    (a, b) => Number(b.path === "index.html") - Number(a.path === "index.html"),
-  );
+  const isPage = (file: WireFile): boolean => file.path === "index.html";
+  return [...encoded.filter(isPage), ...encoded.filter((file) => !isPage(file))];
 };
 
 export const chunk = <T>(items: readonly T[], size: number): T[][] => {

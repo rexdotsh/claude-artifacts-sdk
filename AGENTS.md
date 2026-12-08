@@ -25,6 +25,8 @@ A zero-dependency TypeScript SDK for Claude artifacts (claude.ai "frames"): read
 
 ## Code standards
 
+- **Bun projects typecheck the source itself** (the `bun` export is `src/index.ts`): relative imports end in `.js`, and the code sticks to the ES2022 library, so a consumer needs no extra compiler flags.
+
 - **Zero runtime dependencies.** No Zod: validate at the boundary with the small guards in `src/guards.ts`, once, into typed values.
 - **Types are the contract.** No `any`, no casts (`as`), no non-null assertions. Optional fields only where absence is ordinary; `null` when absence means something.
 - **Expected failures are typed results.** Every call returns `{ ok: true, … }` or a `Failure` with a distinct, actionable `reason`. Only a caller's own abort throws.
