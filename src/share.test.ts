@@ -4,7 +4,7 @@ import { shareArtifact, type SharingChange } from "./share.ts";
 import { fakeFetch, json, TOKEN, UUID } from "./testing.ts";
 
 const OWNER = "00000000-0000-4000-8000-000000000001";
-const FELIX = "f2ea0fa9-078b-4a0e-bcfb-0758c297cf8d";
+const FELIX = "0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b";
 const OTHER = "00000000-0000-4000-8000-000000000002";
 
 const settings = (

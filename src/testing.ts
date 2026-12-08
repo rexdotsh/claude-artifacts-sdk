@@ -50,7 +50,7 @@ export const memberBoot = {
   assetToken: ASSET_TOKEN,
   viewerBasis: "member",
   files: [{ path: "index.html", contentType: "text/html" }],
-  title: "Gacha Dev Bench",
+  title: "Model benchmark",
   favicon: "",
   icon: "Chart",
   perm: { role: "viewer", level: "view", mode: "org", levelNamesV2: true, mayWiden: false },
