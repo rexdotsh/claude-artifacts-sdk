@@ -1,6 +1,12 @@
 import { type Boot, boot, type ManifestEntry } from "./boot.js";
 import { fetchFile, type Got, linkOnly, type Reader, refreshToken } from "./content-host.js";
-import { isTextContentType, mediaType, quotePath, stripServedPage } from "./content.js";
+import {
+  contentTypeForPath,
+  isTextContentType,
+  mediaType,
+  quotePath,
+  stripServedPage,
+} from "./content.js";
 import { type CallOptions, isFailure, openSession, type Session } from "./http.js";
 import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.js";
 import { type Failure, invalid, type Result } from "./result.js";
@@ -79,7 +85,9 @@ const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
 
 const decode = (entry: ManifestEntry, got: Extract<Got, { kind: "ok" }>): ArtifactFile => {
   const header = got.headers.get("content-type");
-  const contentType = entry.contentType ?? (header === null ? null : mediaType(header));
+  const served = header === null ? "" : mediaType(header);
+  const contentType =
+    entry.contentType ?? (served === "" ? null : served) ?? contentTypeForPath(entry.path);
   const base = { path: entry.path, contentType, from: got.from };
   if (contentType === null || !isTextContentType(mediaType(contentType))) {
     return { ...base, encoding: "binary", bytes: got.bytes };
