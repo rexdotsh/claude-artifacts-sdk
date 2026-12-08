@@ -19,16 +19,15 @@ export type Sharing = {
   version: string;
 };
 
-export type SharingChange =
-  | { audience: "org" }
-  | { audience: "private" }
-  | { add: readonly string[]; access?: "view" | "comment" }
-  | { remove: readonly string[] };
+/**
+ * Only narrowing changes: the server refuses any change that gives someone more access
+ * to a claude.ai OAuth sign-in (403 `oauth_widen`); that's done in the Share menu on claude.ai.
+ */
+export type SharingChange = { audience: "private" } | { remove: readonly string[] };
 
 type Settings = { raw: JsonRecord; sharing: Sharing };
 
 const lower = (values: readonly string[]): string[] => values.map((value) => value.toLowerCase());
-const unique = (values: readonly string[]): string[] => [...new Set(values)];
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -85,9 +84,6 @@ const planSharingChange = (
 ): Result<{ body: JsonRecord | null }> => {
   const { raw, sharing } = settings;
   const mode = sharing.audience;
-  const assignable = Array.isArray(raw["assignableReadModes"])
-    ? stringList(raw["assignableReadModes"])
-    : null;
   if (raw["readModeFrozen"] === true) {
     return invalid(
       "this artifact's audience can't be changed through the API; use the Share menu on claude.ai",
@@ -99,66 +95,29 @@ const planSharingChange = (
   if (!["owner", "users", "org", "public"].includes(mode)) {
     return invalid(`unrecognised audience ${JSON.stringify(mode)}; nothing was changed`);
   }
-  const people = mode === "users" || mode === "org" ? sharing.people : [];
-  if ("audience" in change && change.audience === "private") {
+  if ("audience" in change) {
     return patch(
       mode === "owner" ? null : { read: { mode: "owner", users: [] }, viewers: [], commenters: [] },
     );
   }
-  if ("audience" in change) {
-    if (mode === "public") {
-      return invalid("it is public already; sharing with the organization would narrow it");
-    }
-    if (assignable !== null && !assignable.includes("org")) {
-      return invalid("sharing with the whole organization isn't available for this artifact");
-    }
-    return patch(mode === "org" ? null : { read: { mode: "org", users: people } });
-  }
-
-  const named = "add" in change ? change.add : change.remove;
-  const ids = lower(named.map((id) => id.trim()));
-  const bad = ids.find((id) => !isUuid(id));
+  const remove = lower(change.remove.map((id) => id.trim()));
+  const bad = remove.find((id) => !isUuid(id));
   if (bad !== undefined) {
     return invalid(`${JSON.stringify(bad)} is not an account UUID`);
   }
   if (mode === "public") {
-    return invalid(
-      "it is public: anyone with the link can open it; make it private or org-only first",
-    );
+    return invalid("it is public: anyone with the link can open it; make it private first");
   }
-  const editors = lower(stringList(recordField(raw, "write")?.["users"]));
-  const add =
-    "add" in change
-      ? unique(ids).filter((id) => id !== sharing.owner && !editors.includes(id))
-      : [];
-  const remove = "remove" in change ? ids : [];
-  if ("add" in change && add.length === 0) {
-    return patch(null);
-  }
-  if (add.length > 0 && mode === "owner" && assignable !== null && !assignable.includes("users")) {
-    return invalid("sharing with named people isn't available for this artifact");
-  }
-  const viewOnly = "add" in change && change.access === "view";
-  if (viewOnly && raw["viewersEnabled"] !== true) {
-    return invalid("view-only sharing isn't available for this artifact");
-  }
-  const kept = (list: readonly string[]): string[] =>
-    list.filter((id) => !add.includes(id) && !remove.includes(id));
-  const newPeople = unique([...people, ...add]).filter((id) => !remove.includes(id));
-  const newViewers = viewOnly
-    ? unique([...sharing.viewers, ...add]).filter((id) => !remove.includes(id))
-    : kept(sharing.viewers);
-  const newCommenters =
-    viewOnly || raw["commentersEnabled"] !== true
-      ? kept(sharing.commenters)
-      : unique([...sharing.commenters, ...add]).filter((id) => !remove.includes(id));
+  const people = mode === "users" || mode === "org" ? sharing.people : [];
+  const kept = (list: readonly string[]): string[] => list.filter((id) => !remove.includes(id));
+  const newPeople = kept(people);
   const newMode = mode === "org" ? "org" : newPeople.length > 0 ? "users" : "owner";
   const body: Record<string, unknown> = { read: { mode: newMode, users: newPeople } };
-  if (!sameList(newViewers, sharing.viewers)) {
-    body["viewers"] = newViewers;
+  if (!sameList(kept(sharing.viewers), sharing.viewers)) {
+    body["viewers"] = kept(sharing.viewers);
   }
-  if (!sameList(newCommenters, sharing.commenters)) {
-    body["commenters"] = newCommenters;
+  if (!sameList(kept(sharing.commenters), sharing.commenters)) {
+    body["commenters"] = kept(sharing.commenters);
   }
   const unchanged =
     sameList(newPeople, people) && newMode === mode && Object.keys(body).length === 1;
@@ -183,7 +142,7 @@ export const getSharing = async (
   return isFailure(settings) ? settings : { ok: true, sharing: settings.sharing };
 };
 
-/** Change who an artifact is shared with: read, change, write back only if nobody changed it meanwhile. */
+/** Narrow who an artifact is shared with: read, change, write back only if nobody changed it meanwhile. */
 export const shareArtifact = async (
   token: string,
   id: string,

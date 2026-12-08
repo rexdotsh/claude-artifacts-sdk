@@ -29,47 +29,34 @@ test.each<[string, ReturnType<typeof settings>, SharingChange, unknown]>([
     { read: { mode: "owner", users: [] }, viewers: [], commenters: [] },
   ],
   [
-    "org from private",
-    settings({ mode: "owner" }),
-    { audience: "org" },
-    { read: { mode: "org", users: [] } },
-  ],
-  [
-    "org keeps named people",
+    "private from named people",
     settings({ mode: "users", users: [FELIX] }),
-    { audience: "org" },
-    { read: { mode: "org", users: [FELIX] } },
-  ],
-  [
-    "add a person",
-    settings({ mode: "owner" }),
-    { add: [FELIX.toUpperCase()] },
-    { read: { mode: "users", users: [FELIX] }, commenters: [FELIX] },
-  ],
-  [
-    "add a person view-only",
-    settings({ mode: "owner" }),
-    { add: [FELIX], access: "view" },
-    { read: { mode: "users", users: [FELIX] }, viewers: [FELIX] },
-  ],
-  [
-    "add to an org share",
-    settings({ mode: "org", users: [OTHER] }),
-    { add: [FELIX] },
-    { read: { mode: "org", users: [OTHER, FELIX] }, commenters: [FELIX] },
+    { audience: "private" },
+    { read: { mode: "owner", users: [] }, viewers: [], commenters: [] },
   ],
   [
     "remove the last person",
     settings({ mode: "users", users: [FELIX] }, { commenters: [FELIX] }),
-    { remove: [FELIX] },
+    { remove: [FELIX.toUpperCase()] },
     { read: { mode: "owner", users: [] }, commenters: [] },
   ],
-  ["private when private", settings({ mode: "owner" }), { audience: "private" }, null],
-  ["add the owner", settings({ mode: "owner" }), { add: [OWNER] }, null],
   [
-    "add an editor",
-    settings({ mode: "owner" }, { write: { mode: "users", users: [FELIX] } }),
-    { add: [FELIX] },
+    "remove one of two",
+    settings({ mode: "users", users: [FELIX, OTHER] }, { viewers: [FELIX] }),
+    { remove: [FELIX] },
+    { read: { mode: "users", users: [OTHER] }, viewers: [] },
+  ],
+  [
+    "remove from an org share keeps the org",
+    settings({ mode: "org", users: [FELIX] }),
+    { remove: [FELIX] },
+    { read: { mode: "org", users: [] } },
+  ],
+  ["private when private", settings({ mode: "owner" }), { audience: "private" }, null],
+  [
+    "remove someone it isn't shared with",
+    settings({ mode: "users", users: [OTHER] }),
+    { remove: [FELIX] },
     null,
   ],
 ])("%s", async (_name, current, change, patch) => {
@@ -86,21 +73,14 @@ test.each<[string, ReturnType<typeof settings>, SharingChange, unknown]>([
 });
 
 test.each<[string, ReturnType<typeof settings>, SharingChange]>([
-  ["org on a public artifact", settings({ mode: "public" }), { audience: "org" }],
-  ["people on a public artifact", settings({ mode: "public" }), { add: [FELIX] }],
-  ["frozen audience", settings({ mode: "owner" }, { readModeFrozen: true }), { audience: "org" }],
+  ["removing people from a public artifact", settings({ mode: "public" }), { remove: [FELIX] }],
+  ["frozen audience", settings({ mode: "org" }, { readModeFrozen: true }), { audience: "private" }],
   [
-    "org not assignable",
-    settings({ mode: "owner" }, { assignableReadModes: ["owner", "users"] }),
-    { audience: "org" },
+    "not an account uuid",
+    settings({ mode: "users", users: [FELIX] }),
+    { remove: ["felix@example.com"] },
   ],
-  [
-    "view-only unavailable",
-    settings({ mode: "owner" }, { viewersEnabled: false }),
-    { add: [FELIX], access: "view" },
-  ],
-  ["not an account uuid", settings({ mode: "owner" }), { add: ["felix@example.com"] }],
-  ["no personal owner", settings({ mode: "owner" }, { owner_account: "" }), { audience: "org" }],
+  ["no personal owner", settings({ mode: "org" }, { owner_account: "" }), { audience: "private" }],
 ])("refuses: %s", async (_name, current, change) => {
   const { fetch, calls } = fakeFetch(() => json(200, current));
   expect(await shareArtifact(TOKEN, UUID, change, { fetch })).toMatchObject({
@@ -114,9 +94,9 @@ test("a change made meanwhile is a conflict", async () => {
   const { fetch } = fakeFetch((call) =>
     call.method === "PATCH"
       ? json(412, { error: "precondition failed" })
-      : json(200, settings({ mode: "owner" })),
+      : json(200, settings({ mode: "org" })),
   );
-  expect(await shareArtifact(TOKEN, UUID, { audience: "org" }, { fetch })).toMatchObject({
+  expect(await shareArtifact(TOKEN, UUID, { audience: "private" }, { fetch })).toMatchObject({
     ok: false,
     reason: "conflict",
   });
