@@ -119,6 +119,18 @@ test("an update patches onto the live version and keeps its title when neither i
   });
 });
 
+test("a replacing update also builds on the live version", async () => {
+  const { fetch, calls } = fakeFetch((call) =>
+    call.method === "GET" ? json(200, memberBoot) : json(200, { slug: UUID, version: "v2" }),
+  );
+  await publishArtifact(TOKEN, { id: UUID, mode: "replace", files: [PAGE] }, { fetch });
+  expect(sent(calls[1])).toMatchObject({
+    mode: "replace",
+    slug: UUID,
+    baseVersion: memberBoot.ver,
+  });
+});
+
 test("stages a file over the inline budget by hash before deploying", async () => {
   const big = "x".repeat(13 * 1024 * 1024);
   const { fetch, calls } = fakeFetch((call) => {

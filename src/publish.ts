@@ -31,7 +31,7 @@ export type PublishInput = {
   note?: string;
   /** `patch` keeps published files left out; `replace` makes `files` the whole artifact. Default: patch for an update, replace for a new one. */
   mode?: "patch" | "replace";
-  /** The version this publish builds on; a newer live version is a `conflict`. A patch without one builds on the live version. */
+  /** The version this publish builds on; a newer live version is a `conflict`. An update without one builds on the live version. */
   baseVersion?: string;
   /** Overwrite a newer live version instead of failing with `conflict`. */
   force?: boolean;
@@ -98,15 +98,16 @@ export const publishArtifact = async (
   if (isFailure(session)) {
     return session;
   }
-  // The server wants a title on every publish: an update without one keeps the live title.
+  // The server wants a title on every publish, and a base version (or force) on every
+  // update: an update without them builds on the live version and keeps its title.
   let baseVersion = input.baseVersion ?? null;
   let title = input.title ?? null;
-  if (target !== null && ((mode === "patch" && baseVersion === null) || title === null)) {
+  if (target !== null && (baseVersion === null || title === null)) {
     const live = await boot(session, target);
     if (isFailure(live)) {
       return live;
     }
-    baseVersion ??= mode === "patch" ? live.version : null;
+    baseVersion ??= live.version;
     title ??= live.title;
   }
   if (title === null) {
