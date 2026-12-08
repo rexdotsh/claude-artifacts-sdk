@@ -14,6 +14,8 @@ export type CallOptions = {
   signal?: AbortSignal;
   /** One deadline for the whole call, retries included; running out is a `timeout` failure. */
   timeoutMs?: number;
+  /** Largest answer accepted from api.anthropic.com (metadata, not file bytes); default 8 MiB. */
+  maxApiResponseBytes?: number;
   fetch?: FetchLike;
 };
 
@@ -22,6 +24,7 @@ export type Session = {
   fetch: FetchLike;
   signal: AbortSignal;
   caller: AbortSignal | null;
+  maxApiResponseBytes: number;
   /** Claude Code sends its session id; one random id per call stands in for it. */
   sessionId: string;
 };
@@ -45,12 +48,21 @@ export const openSession = (
       message: "timeoutMs must be a positive number of milliseconds",
     };
   }
+  const maxApiResponseBytes = options.maxApiResponseBytes ?? API_BODY_MAX;
+  if (!Number.isSafeInteger(maxApiResponseBytes) || maxApiResponseBytes <= 0) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "maxApiResponseBytes must be a positive whole number",
+    };
+  }
   const deadline = AbortSignal.timeout(timeoutMs);
   return {
     token,
     fetch: options.fetch ?? ((url, init) => fetch(url, init)),
     signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline,
     caller: options.signal ?? null,
+    maxApiResponseBytes,
     sessionId: crypto.randomUUID(),
   };
 };
@@ -164,7 +176,7 @@ export const callApi = async (
       redirect: "manual",
       signal: session.signal,
     });
-    const bytes = await readCapped(response, API_BODY_MAX);
+    const bytes = await readCapped(response, session.maxApiResponseBytes);
     if (bytes === null) {
       return {
         ok: false,
