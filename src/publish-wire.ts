@@ -33,7 +33,9 @@ export type ManifestValue =
   | null;
 
 const encoder = new TextEncoder();
-const strictDecoder = new TextDecoder("utf-8", { fatal: true });
+// ignoreBOM keeps a leading byte-order mark: the published bytes are exactly the input.
+const strictDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** UTF-8 size of a string without encoding it. */
 const utf8Length = (text: string): number => {
@@ -106,7 +108,7 @@ export const wireFile = (file: PublishFile): WireFile | Failure => {
     );
   }
   const bytes = encoder.encode(text);
-  if (new TextDecoder().decode(bytes) !== text) {
+  if (decoder.decode(bytes) !== text) {
     return invalid(`${file.path} holds an unpaired surrogate`);
   }
   return {

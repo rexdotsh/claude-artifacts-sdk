@@ -10,6 +10,8 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_FILE_BYTES = 32 * 1024 * 1024;
 const DEFAULT_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const PARALLEL_FETCHES = 6;
+// Keeps a leading byte-order mark, so text and hashes match the published bytes.
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
 export type ReadOptions = CallOptions & {
   /** Read only these published paths; by default every file in the manifest. */
@@ -87,7 +89,7 @@ const decode = (entry: ManifestEntry, got: Extract<Got, { kind: "ok" }>): Artifa
   if (contentType === null || !isTextual(mediaType(contentType))) {
     return { ...base, encoding: "binary", bytes: got.bytes };
   }
-  return { ...base, encoding: "utf8", text: new TextDecoder().decode(got.bytes) };
+  return { ...base, encoding: "utf8", text: utf8.decode(got.bytes) };
 };
 
 type Outcome = { file: ArtifactFile } | { skipped: SkippedFile };
@@ -166,7 +168,7 @@ const readFile = async (reader: Reader, entry: ManifestEntry): Promise<Outcome |
   if (got.from === "served" && entry.path === "index.html") {
     got = {
       ...got,
-      bytes: new TextEncoder().encode(stripServedPage(new TextDecoder().decode(got.bytes))),
+      bytes: new TextEncoder().encode(stripServedPage(utf8.decode(got.bytes))),
     };
   }
   if (entry.sha256 !== null && (await sha256Hex(got.bytes)) !== entry.sha256) {

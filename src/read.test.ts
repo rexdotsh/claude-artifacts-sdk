@@ -216,6 +216,22 @@ test("parallel downloads can't spend the same budget", async () => {
   );
 });
 
+test("keeps a leading BOM in text, so it matches its hash", async () => {
+  const csv = "\uFEFFa,b\n";
+  const { fetch } = fakeFetch((call) =>
+    isContentHost(call)
+      ? text(200, csv)
+      : json(200, {
+          ...memberBoot,
+          files: [{ path: "a.csv", contentType: "text/csv", sha256: sha256(csv) }],
+        }),
+  );
+  expect(await readArtifact(TOKEN, UUID, { fetch })).toMatchObject({
+    ok: true,
+    artifact: { files: [{ text: csv }], skipped: [] },
+  });
+});
+
 test("quotes each path segment and keeps binary files as bytes", async () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   const { fetch, calls } = fakeFetch((call) =>

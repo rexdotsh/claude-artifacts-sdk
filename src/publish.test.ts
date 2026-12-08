@@ -50,6 +50,17 @@ test("sends text types as raw text and everything else as base64", async () => {
   expect(Object.keys(body["manifest"] ?? {})[0]).toBe("index.html");
 });
 
+test("publishes UTF-8 bytes exactly, a leading BOM included", async () => {
+  const { fetch, calls } = fakeFetch(() => json(200, { slug: NEW_UUID, version: "v1" }));
+  const csv = new TextEncoder().encode("\uFEFFa,b\n");
+  await publishArtifact(
+    TOKEN,
+    { title: "t", files: [PAGE, { path: "a.csv", content: csv }] },
+    { fetch },
+  );
+  expect(sent(calls[0])["manifest"]).toMatchObject({ "a.csv": { content: "\uFEFFa,b\n" } });
+});
+
 test.each([
   ["binary type given as a string", [PAGE, { path: "a.png", content: "x" }]],
   ["text type that isn't UTF-8", [PAGE, { path: "a.txt", content: new Uint8Array([0xff, 0xfe]) }]],
