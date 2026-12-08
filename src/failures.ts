@@ -1,5 +1,6 @@
 import { isRecord, recordField, stringField } from "./guards.ts";
 import type { Answer } from "./http.ts";
+import { isVersionId } from "./ids.ts";
 import type { Failure, PlanCap } from "./result.ts";
 
 const CODE_RE = /^[a-z][a-z0-9_.-]{0,63}$/;
@@ -54,6 +55,14 @@ const redact = (text: string, secrets: readonly string[]): string => {
   return out;
 };
 
+/** A version id the server sent, or null if it isn't one (or holds a secret). */
+export const versionIdIn = (value: string | null, secrets: readonly string[]): string | null =>
+  value !== null &&
+  isVersionId(value) &&
+  !secrets.some((secret) => secret !== "" && value.includes(secret))
+    ? value
+    : null;
+
 /** What the server said, redacted and cut to one short line. */
 export const serverText = (answer: Answer, secrets: readonly string[]): string => {
   const { body } = answer;
@@ -104,7 +113,7 @@ export const failureOf = (answer: Answer, secrets: readonly string[]): Failure =
     };
   }
   if (status === 409 || status === 412) {
-    const live = isRecord(body) ? stringField(body, "live") : null;
+    const live = versionIdIn(isRecord(body) ? stringField(body, "live") : null, secrets);
     return {
       ok: false,
       reason: "conflict",

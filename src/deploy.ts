@@ -1,4 +1,4 @@
-import { errorCode, failureOf, retryAfterSeconds } from "./failures.ts";
+import { errorCode, failureOf, retryAfterSeconds, versionIdIn } from "./failures.ts";
 import { isRecord, stringField } from "./guards.ts";
 import { type Answer, callApi, isFailure, type Session, sleep } from "./http.ts";
 import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.ts";
@@ -15,14 +15,18 @@ export type Deployed = { ref: ArtifactRef; version: string | null; replayed: boo
 
 export type Body = Record<string, unknown> & { slug?: string };
 
-const parseDeployed = (answer: Answer): Deployed | Failure => {
+const parseDeployed = (answer: Answer, secrets: readonly string[]): Deployed | Failure => {
   const { body } = answer;
   const slug = isRecord(body) ? stringField(body, "slug") : null;
   const ref = slug !== null && isUuid(slug) ? parseArtifactRef(slug) : null;
   if (!isRecord(body) || ref === null) {
     return unexpected("the publish answer was malformed", answer.status);
   }
-  return { ref, version: stringField(body, "version"), replayed: body["replayed"] === true };
+  return {
+    ref,
+    version: versionIdIn(stringField(body, "version"), secrets),
+    replayed: body["replayed"] === true,
+  };
 };
 
 const busyWaitMs = (attempt: number, retryAfter: number | null): number => {
@@ -61,7 +65,7 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
       continue;
     }
     if (answer.status >= 200 && answer.status < 300) {
-      return parseDeployed(answer);
+      return parseDeployed(answer, [session.token]);
     }
     const code = errorCode(answer);
     const retryAfter = retryAfterSeconds(answer.headers);
@@ -98,10 +102,11 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
     ) {
       // The server names the artifact: the publish was cut off after it started storing.
       const slug = stringField(answer.body, "slug");
+      const which = slug !== null && isUuid(slug) ? `artifact ${slug}` : "the artifact";
       return {
         ok: false,
         reason: "server",
-        message: `the publish was cut off partway (HTTP 503): read artifact ${slug} before publishing to it again`,
+        message: `the publish was cut off partway (HTTP 503): read ${which} before publishing to it again`,
         status: 503,
       };
     } else if (answer.status === 503 && code === "render_busy" && !retriedRender) {

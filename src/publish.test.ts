@@ -202,9 +202,17 @@ test.each([
   expect(deploys(calls)).toHaveLength(sends);
 });
 
-test("never echoes the token in a failure", async () => {
-  const { fetch } = fakeFetch(() => text(400, `bad request for Bearer ${TOKEN}`));
+test.each([
+  ["an error body", () => text(400, `bad request for Bearer ${TOKEN}`), { reason: "refused" }],
+  [
+    "a conflict's live version",
+    () => json(409, { live: TOKEN }),
+    { reason: "conflict", liveVersion: null },
+  ],
+  ["a cut-off publish's slug", () => json(503, { slug: TOKEN }), { reason: "server" }],
+])("never echoes the token from %s", async (_name, answer, expected) => {
+  const { fetch } = fakeFetch(answer);
   const result = await publishArtifact(TOKEN, { title: "t", files: [PAGE] }, { fetch });
-  expect(result).toMatchObject({ ok: false, reason: "refused", status: 400 });
+  expect(result).toMatchObject({ ok: false, ...expected });
   expect(JSON.stringify(result)).not.toContain(TOKEN);
 });

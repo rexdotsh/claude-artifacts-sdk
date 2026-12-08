@@ -14,6 +14,7 @@ const CLAUDE_LINK_RE = new RegExp(
 const CONTENT_LINK_RE = new RegExp(
   `^https?://(${UUID})\\.frame\\.claudeusercontent\\.com(?:[/?#]|$)`,
 );
+const VERSION_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SHARE_KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const VANITY_RE = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
@@ -26,6 +27,9 @@ export type ArtifactRef = {
 };
 
 export const isUuid = (value: string): boolean => UUID_RE.test(value);
+
+/** A version id as the server names them, e.g. `1795888823-0ad9`. */
+export const isVersionId = (value: string): boolean => VERSION_RE.test(value);
 
 export const shortIdFromUuid = (uuid: string): string | null => {
   if (!isUuid(uuid)) {

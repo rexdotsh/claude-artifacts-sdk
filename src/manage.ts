@@ -1,11 +1,10 @@
 import { failureOf } from "./failures.ts";
 import { isRecord, recordField, stringField } from "./guards.ts";
 import { type Answer, callApi, type CallOptions, isFailure, openSession } from "./http.ts";
-import { artifactUrl, parseArtifactRef } from "./ids.ts";
+import { artifactUrl, isVersionId, parseArtifactRef } from "./ids.ts";
 import { type Failure, invalid, type Result, unexpected } from "./result.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const VERSION_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type ArtifactVersion = {
   id: string;
@@ -69,7 +68,7 @@ export const listVersions = async (
   const live = stringField(body, "live");
   const meta = recordField(body, "versions");
   const versions = body["history"]
-    .filter((ver): ver is string => typeof ver === "string" && VERSION_RE.test(ver))
+    .filter((ver): ver is string => typeof ver === "string" && isVersionId(ver))
     .map((ver) => {
       const info = meta === null ? null : recordField(meta, ver);
       return {

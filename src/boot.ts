@@ -1,10 +1,9 @@
 import { failureOf } from "./failures.ts";
 import { isRecord, numberField, recordField, stringField } from "./guards.ts";
 import { callApi, isFailure, type Session } from "./http.ts";
-import type { ArtifactRef } from "./ids.ts";
+import { type ArtifactRef, isVersionId } from "./ids.ts";
 import { type Failure, unexpected } from "./result.ts";
 
-const VERSION_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
 export type ManifestEntry = {
@@ -51,7 +50,7 @@ export const parseBoot = (body: unknown): Boot | null => {
     return null;
   }
   const version = stringField(body, "ver");
-  if (version === null || !VERSION_RE.test(version)) {
+  if (version === null || !isVersionId(version)) {
     return null;
   }
   const perm = recordField(body, "perm");
