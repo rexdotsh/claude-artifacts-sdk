@@ -80,7 +80,9 @@ test.each<[string, ReturnType<typeof settings>, SharingChange, unknown]>([
   expect(result).toMatchObject({ ok: true, changed: patch !== null });
   const write = calls.find((call) => call.method === "PATCH");
   expect(write === undefined ? null : JSON.parse(write.body ?? "")).toEqual(patch);
-  expect(write?.headers.get("if-match") ?? "7").toBe("7");
+  expect(write === undefined ? null : write.headers.get("if-match")).toBe(
+    patch === null ? null : "7",
+  );
 });
 
 test.each<[string, ReturnType<typeof settings>, SharingChange]>([
