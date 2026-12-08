@@ -20,6 +20,7 @@ export type Boot = {
   /** Short-lived credential for the content host. Never leaves this library. */
   assetToken: string | null;
   title: string | null;
+  createdAt: string | null;
   role: string | null;
   audience: string | null;
   external: boolean;
@@ -61,6 +62,7 @@ export const parseBoot = (body: unknown): Boot | null => {
     version,
     assetToken: token === null || token === "" ? null : token,
     title: stringField(body, "title"),
+    createdAt: stringField(body, "created_at"),
     role: perm === null ? null : stringField(perm, "role"),
     audience: perm === null ? null : stringField(perm, "mode"),
     external: mode === "external",

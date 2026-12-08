@@ -57,7 +57,8 @@ export const contentTypeForPath = (path: string): string | null => {
   return dot === -1 ? null : (EXTENSION_TYPES[name.slice(dot + 1).toLowerCase()] ?? null);
 };
 
-export const isTextual = (contentType: string): boolean =>
+/** Whether a media type is text, so a read returns it as a string. */
+export const isTextContentType = (contentType: string): boolean =>
   WIRE_TEXT_TYPES.has(contentType) ||
   contentType.startsWith("text/") ||
   contentType.endsWith("+json") ||

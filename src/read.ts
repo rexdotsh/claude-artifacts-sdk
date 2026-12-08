@@ -1,6 +1,6 @@
 import { type Boot, boot, type ManifestEntry } from "./boot.ts";
 import { fetchFile, type Got, linkOnly, type Reader, refreshToken } from "./content-host.ts";
-import { isTextual, mediaType, quotePath, stripServedPage } from "./content.ts";
+import { isTextContentType, mediaType, quotePath, stripServedPage } from "./content.ts";
 import { type CallOptions, isFailure, openSession, type Session } from "./http.ts";
 import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.ts";
 import { type Failure, invalid, type Result } from "./result.ts";
@@ -14,8 +14,8 @@ const PARALLEL_FETCHES = 6;
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
 export type ReadOptions = CallOptions & {
-  /** Read only these published paths; by default every file in the manifest. */
-  paths?: readonly string[];
+  /** Read only the manifest entries this returns true for; by default every file. */
+  select?: (file: ManifestEntry) => boolean;
   maxFileBytes?: number;
   maxTotalBytes?: number;
 };
@@ -29,13 +29,7 @@ export type ArtifactFile = {
 
 export type SkippedFile = {
   path: string;
-  reason:
-    | "not_in_manifest"
-    | "unsafe_path"
-    | "too_large"
-    | "over_budget"
-    | "sha256_mismatch"
-    | "http_error";
+  reason: "unsafe_path" | "too_large" | "over_budget" | "sha256_mismatch" | "http_error";
   size: number | null;
   status: number | null;
 };
@@ -46,6 +40,7 @@ export type Artifact = {
   url: string;
   version: string;
   title: string | null;
+  createdAt: string | null;
   /** The reader's role: owner, writer, viewer, … */
   role: string | null;
   /** Who it's shared with: owner, users, org, public. */
@@ -86,7 +81,7 @@ const decode = (entry: ManifestEntry, got: Extract<Got, { kind: "ok" }>): Artifa
   const header = got.headers.get("content-type");
   const contentType = entry.contentType ?? (header === null ? null : mediaType(header));
   const base = { path: entry.path, contentType, from: got.from };
-  if (contentType === null || !isTextual(mediaType(contentType))) {
+  if (contentType === null || !isTextContentType(mediaType(contentType))) {
     return { ...base, encoding: "binary", bytes: got.bytes };
   }
   return { ...base, encoding: "utf8", text: utf8.decode(got.bytes) };
@@ -226,27 +221,14 @@ export const readArtifact = async (
   if (isFailure(reader)) {
     return reader;
   }
-  const unknown: Outcome[] = [];
-  const entries =
-    options.paths === undefined
-      ? booted.manifest
-      : options.paths.flatMap((path) => {
-          const entry = booted.manifest.find((candidate) => candidate.path === path);
-          if (entry === undefined) {
-            unknown.push(
-              skip(
-                { path, contentType: null, size: null, sha256: null, typeOwned: false },
-                "not_in_manifest",
-              ),
-            );
-          }
-          return entry === undefined ? [] : [entry];
-        });
-  const outcomes = await readAll(reader, entries);
+  const { select } = options;
+  const outcomes = await readAll(
+    reader,
+    select === undefined ? booted.manifest : booted.manifest.filter((file) => select(file)),
+  );
   if (isFailure(outcomes)) {
     return outcomes;
   }
-  const all = [...outcomes, ...unknown];
   return {
     ok: true,
     artifact: {
@@ -255,11 +237,12 @@ export const readArtifact = async (
       url: artifactUrl(ref),
       version: booted.version,
       title: booted.title,
+      createdAt: booted.createdAt,
       role: booted.role,
       audience: booted.audience,
       manifest: booted.manifest,
-      files: all.flatMap((outcome) => ("file" in outcome ? [outcome.file] : [])),
-      skipped: all.flatMap((outcome) => ("skipped" in outcome ? [outcome.skipped] : [])),
+      files: outcomes.flatMap((outcome) => ("file" in outcome ? [outcome.file] : [])),
+      skipped: outcomes.flatMap((outcome) => ("skipped" in outcome ? [outcome.skipped] : [])),
     },
   };
 };

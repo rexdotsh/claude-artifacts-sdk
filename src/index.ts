@@ -1,4 +1,5 @@
 export type { ManifestEntry } from "./boot.ts";
+export { isTextContentType } from "./content.ts";
 export { CLAUDE_CODE_VERSION, type CallOptions, type FetchLike } from "./http.ts";
 export {
   type ArtifactRef,

@@ -33,7 +33,7 @@ if (!result.ok) {
 
 | Function | Does |
 |---|---|
-| `readArtifact(token, id, { paths?, maxFileBytes?, maxTotalBytes? })` | Live version, manifest, and file bytes. Text types come back as `text`, others as `bytes`; files it didn't read are in `skipped` with a reason |
+| `readArtifact(token, id, { select?, maxFileBytes?, maxTotalBytes? })` | Live version, manifest, and file bytes (`select` picks which manifest entries to read; `isTextContentType` helps pick text only). Text types come back as `text`, others as `bytes`; files it didn't read are in `skipped` with a reason |
 | `publishArtifact(token, { id?, files, remove?, title?, icon?, favicon?, description?, label?, note?, mode?, baseVersion?, force? })` | Create (no `id`) or update. `index.html` is the page. A new artifact is private; an update without a `title` keeps the live one (the server needs one on every publish) |
 | `getSharing(token, id)` / `shareArtifact(token, id, change)` | Who it's shared with; narrow it with `{ audience: "private" }` or `{ remove: [accountUuid] }`. Widening (org, people, public link) is refused to OAuth sign-ins (`refused`, code `oauth_widen`), a publish can't set an audience (Claude Code 2.1.337's deploy body has no such field; new artifacts are private), and folders are browser-only (`/api/frame/folders` answers 403 `folder_session_only`): the owner does it in the Share menu on claude.ai |
 | `listVersions(token, id)` | Version history (owner only) |
