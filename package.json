@@ -21,8 +21,8 @@
     "fix": "oxlint --fix && oxfmt",
     "lint": "oxfmt --check && oxlint",
     "live": "bun live/check.ts",
-    "prepare": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "prepublishOnly": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "1.4.3",
