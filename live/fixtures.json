@@ -28,31 +28,31 @@
     "name": "org single page",
     "id": "https://claude.ai/artifact/BJM7mG6muBPXUqGZfC6xrP",
     "expect": "ok",
-    "setup": "Share → General access → the organization"
+    "setup": "Share \u2192 General access \u2192 the organization"
   },
   {
     "name": "org multi-file",
     "id": "https://claude.ai/artifact/NGKmPi3qX58H1PvjkqAaxT",
     "expect": "ok",
-    "setup": "Share → General access → the organization"
+    "setup": "Share \u2192 General access \u2192 the organization"
   },
   {
     "name": "org, 2.5 MiB text file",
     "id": "https://claude.ai/artifact/TbuP8PDjmaRqJMw4bnWTQd",
     "expect": "ok",
-    "setup": "Share → General access → the organization"
+    "setup": "Share \u2192 General access \u2192 the organization"
   },
   {
     "name": "reader only",
     "id": "https://claude.ai/artifact/BHGRTW8Mf9ZB5vVUAnQnh8",
     "expect": "ok",
-    "setup": "Share → add the reader by name or email"
+    "setup": "Share \u2192 add the reader by name or email"
   },
   {
-    "name": "public link only",
+    "name": "public link, same-org reader",
     "id": "https://claude.ai/artifact/8V7GTuMae9VaWeX47E3GwJ",
-    "expect": "link_only",
-    "setup": "Share → General access → Anyone with the link"
+    "expect": "ok",
+    "setup": "Share \u2192 General access \u2192 Anyone with the link"
   },
   {
     "name": "private",

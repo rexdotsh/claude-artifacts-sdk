@@ -50,9 +50,10 @@ const cases = [
     setup: "Share → add the reader by name or email",
   },
   {
-    name: "public link only",
-    files: [page("public link only")],
-    expect: "link_only",
+    // An org member reads a public-link artifact of their own org normally.
+    name: "public link, same-org reader",
+    files: [page("public link")],
+    expect: "ok",
     setup: "Share → General access → Anyone with the link",
   },
   { name: "private", files: [page("private")], expect: "not_found", setup: null },
