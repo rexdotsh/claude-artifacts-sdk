@@ -1,5 +1,5 @@
 export type { ManifestEntry } from "./boot.js";
-export { isTextContentType } from "./content.js";
+export { contentTypeForPath, isTextContentType } from "./content.js";
 export { CLAUDE_CODE_VERSION, type CallOptions, type FetchLike } from "./http.js";
 export {
   type ArtifactRef,

@@ -51,6 +51,7 @@ const EXTENSION_TYPES: Readonly<Record<string, string>> = {
 export const mediaType = (contentType: string): string =>
   (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
 
+/** The content type Claude Code assigns a path's extension, or null for any other. */
 export const contentTypeForPath = (path: string): string | null => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
