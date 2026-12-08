@@ -84,7 +84,12 @@ export const quotePath = (path: string): string | null => {
   if (parts.some((part) => part === "" || part === "." || part === ".." || hasUnsafeChar(part))) {
     return null;
   }
-  return parts.map(encodeURIComponent).join("/");
+  try {
+    return parts.map(encodeURIComponent).join("/");
+  } catch {
+    // encodeURIComponent throws on a lone surrogate.
+    return null;
+  }
 };
 
 const RUNTIME_RE = /<!-- frame-runtime -->[\s\S]*?<!-- \/frame-runtime -->/;

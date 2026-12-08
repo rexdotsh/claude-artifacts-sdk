@@ -28,12 +28,24 @@ export type Session = {
 
 export type Answer = { status: number; headers: Headers; body: unknown };
 
+// AbortSignal.timeout throws on a negative or non-finite delay, and Node fires
+// anything over 2^31-1 ms after 1 ms.
+const TIMEOUT_MAX_MS = 2_147_483_647;
+
 export const openSession = (
   token: string,
   options: CallOptions,
   defaultTimeoutMs: number,
-): Session => {
-  const deadline = AbortSignal.timeout(options.timeoutMs ?? defaultTimeoutMs);
+): Session | Failure => {
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > TIMEOUT_MAX_MS) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "timeoutMs must be a positive number of milliseconds",
+    };
+  }
+  const deadline = AbortSignal.timeout(timeoutMs);
   return {
     token,
     fetch: options.fetch ?? ((url, init) => fetch(url, init)),

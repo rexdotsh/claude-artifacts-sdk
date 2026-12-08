@@ -95,6 +95,9 @@ export const publishArtifact = async (
   }
 
   const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(session)) {
+    return session;
+  }
   let baseVersion = input.baseVersion ?? null;
   if (target !== null && mode === "patch" && baseVersion === null) {
     const live = await boot(session, target);

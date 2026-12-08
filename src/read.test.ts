@@ -174,6 +174,14 @@ test.each([
     false,
   ],
   [
+    "lone surrogate in a path",
+    { path: "a\uD800.txt", contentType: "text/plain" },
+    "x",
+    {},
+    "unsafe_path",
+    false,
+  ],
+  [
     "path over 512 bytes",
     { path: "a".repeat(513), contentType: "text/plain" },
     "x",
@@ -261,6 +269,18 @@ test("an artifact shared in from outside is read from its served copy unless the
     `/_f/${memberBoot.ver}/`,
   ]);
 });
+
+test.each([-1, 0, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31])(
+  "a timeoutMs of %p is invalid, not a throw",
+  async (timeoutMs) => {
+    const { fetch, calls } = fakeFetch(() => json(200, memberBoot));
+    expect(await readArtifact(TOKEN, UUID, { fetch, timeoutMs })).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(calls).toHaveLength(0);
+  },
+);
 
 test("sends a link's share key with the read", async () => {
   const { fetch, calls } = fakeFetch(() => text(404, "not found"));

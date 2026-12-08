@@ -215,6 +215,9 @@ export const readArtifact = async (
     return invalid("not a claude.ai artifact link or id");
   }
   const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(session)) {
+    return session;
+  }
   const booted = await boot(session, ref);
   if (isFailure(booted)) {
     return booted;

@@ -41,6 +41,9 @@ const answered = async (
   path: string,
 ): Promise<Answer | Failure> => {
   const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(session)) {
+    return session;
+  }
   const answer = await callApi(session, method, path);
   return isFailure(answer) || (answer.status >= 200 && answer.status < 300)
     ? answer

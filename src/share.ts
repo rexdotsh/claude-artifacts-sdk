@@ -175,7 +175,11 @@ export const getSharing = async (
   if (ref === null) {
     return invalid("not a claude.ai artifact link or id");
   }
-  const settings = await fetchSettings(openSession(token, options, DEFAULT_TIMEOUT_MS), ref);
+  const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(session)) {
+    return session;
+  }
+  const settings = await fetchSettings(session, ref);
   return isFailure(settings) ? settings : { ok: true, sharing: settings.sharing };
 };
 
@@ -191,6 +195,9 @@ export const shareArtifact = async (
     return invalid("not a claude.ai artifact link or id");
   }
   const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(session)) {
+    return session;
+  }
   const settings = await fetchSettings(session, ref);
   if (isFailure(settings)) {
     return settings;
