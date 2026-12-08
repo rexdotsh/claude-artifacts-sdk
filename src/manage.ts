@@ -1,12 +1,6 @@
+import { failureOf } from "./failures.ts";
 import { isRecord, recordField, stringField } from "./guards.ts";
-import {
-  type Answer,
-  callApi,
-  type CallOptions,
-  failureOf,
-  isFailure,
-  openSession,
-} from "./http.ts";
+import { type Answer, callApi, type CallOptions, isFailure, openSession } from "./http.ts";
 import { artifactUrl, parseArtifactRef } from "./ids.ts";
 import { type Failure, invalid, type Result, unexpected } from "./result.ts";
 
