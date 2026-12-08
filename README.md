@@ -16,7 +16,7 @@ Bun imports the TypeScript source directly; npm/pnpm build `dist/` on install (`
 
 ## API
 
-Every call takes the token first and returns a result: `{ ok: true, … }` or a [`Failure`](#failures). Options on every call: `signal` (aborting rejects), `timeoutMs` (one deadline for the whole call, retries included), `fetch` (inject for tests).
+Every call takes the token first and returns a result: `{ ok: true, … }` or a [`Failure`](#failures). Options on every call: `signal` (aborting rejects), `timeoutMs` (one deadline for the whole call, retries included), `maxApiResponseBytes` (largest metadata answer from api.anthropic.com accepted, default 8 MiB), `fetch` (inject for tests).
 
 ```ts
 import { readArtifact } from "claude-artifacts-sdk";
@@ -40,6 +40,9 @@ if (!result.ok) {
 | `listArtifacts(token, { scope?, limit?, pageToken? })` | One page of your gallery (`mine`, `shared`, `all`) |
 | `deleteArtifact(token, id)` | Delete for everyone; no undo |
 | `parseArtifactRef(input)`, `shortIdFromUuid`, `uuidFromShortId` | Link and id parsing |
+| `contentTypeForPath(path)`, `isTextContentType(type)` | The content type Claude Code gives an extension, and whether a type reads as text |
+
+Versions are the strings the server sends (e.g. `1795888823-0ad9`); a boot whose `ver` isn't one (a number, say) is `unexpected`.
 
 An `id` is any of: `claude.ai/artifact/<short id>`, `claude.ai/code/artifact/<uuid>` (either id under either path, with an optional vanity prefix), `https://<uuid>.frame.claudeusercontent.com/…`, or a bare UUID or short id. The short id is the UUID's 128 bits in base58, 22 characters. A link's `?sk=` share key is sent with the read, as Claude Code does; anything after `#` is ignored.
 
