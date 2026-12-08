@@ -1,4 +1,4 @@
-import type { Failure } from "./result.ts";
+import type { Failure } from "./result.js";
 
 /** The Claude Code release whose artifact protocol this library follows. */
 export const CLAUDE_CODE_VERSION = "2.1.337";

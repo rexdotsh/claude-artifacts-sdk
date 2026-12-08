@@ -1,5 +1,5 @@
-import { isRecord, stringField } from "../src/guards.ts";
-import { readArtifact } from "../src/index.ts";
+import { isRecord, stringField } from "../src/guards.js";
+import { readArtifact } from "../src/index.js";
 
 /** `setup`: the manual step (in claude.ai) the expected outcome depends on. */
 type Fixture = { name: string; id: string; expect: string; setup: string | null };

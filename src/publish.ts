@@ -1,7 +1,7 @@
-import { boot } from "./boot.ts";
-import { type Body, type Deployed, deploy, stage } from "./deploy.ts";
-import { type CallOptions, isFailure, openSession } from "./http.ts";
-import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.ts";
+import { boot } from "./boot.js";
+import { type Body, type Deployed, deploy, stage } from "./deploy.js";
+import { type CallOptions, isFailure, openSession } from "./http.js";
+import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.js";
 import {
   chunk,
   INLINE_BUDGET,
@@ -9,8 +9,8 @@ import {
   type ManifestValue,
   type PublishFile,
   wireFiles,
-} from "./publish-wire.ts";
-import { type Failure, invalid, type Result, unexpected } from "./result.ts";
+} from "./publish-wire.js";
+import { type Failure, invalid, type Result, unexpected } from "./result.js";
 
 const DEFAULT_TIMEOUT_MS = 300_000;
 

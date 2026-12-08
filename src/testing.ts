@@ -1,4 +1,4 @@
-import type { FetchLike } from "./http.ts";
+import type { FetchLike } from "./http.js";
 
 export type Call = { url: URL; method: string; headers: Headers; body: string | null };
 

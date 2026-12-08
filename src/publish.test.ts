@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 
-import { isRecord } from "./guards.ts";
-import { publishArtifact } from "./publish.ts";
-import { type Call, fakeFetch, json, memberBoot, text, TOKEN, UUID } from "./testing.ts";
+import { isRecord } from "./guards.js";
+import { publishArtifact } from "./publish.js";
+import { type Call, fakeFetch, json, memberBoot, text, TOKEN, UUID } from "./testing.js";
 
 const NEW_UUID = "00000000-0000-4000-8000-0000000000aa";
 const PAGE = { path: "index.html", content: "<title>t</title>" };

@@ -1,5 +1,5 @@
-import { contentTypeForPath, mediaType, quotePath, WIRE_TEXT_TYPES } from "./content.ts";
-import { type Failure, invalid } from "./result.ts";
+import { contentTypeForPath, mediaType, quotePath, WIRE_TEXT_TYPES } from "./content.js";
+import { type Failure, invalid } from "./result.js";
 
 // Limits Claude Code 2.1.337 holds a publish to.
 export const MANIFEST_MAX = 256;

@@ -3,7 +3,7 @@
 // (CLAUDE_ARTIFACTS_TOKEN) should get. New artifacts are private, and the server refuses
 // to widen access for an OAuth sign-in, so the shared cases carry a `setup` step the
 // owner does in the artifact's Share menu on claude.ai. Review the diff before committing.
-import { publishArtifact, readArtifact } from "../src/index.ts";
+import { publishArtifact, readArtifact } from "../src/index.js";
 
 const publisher = process.env["CLAUDE_ARTIFACTS_PUBLISH_TOKEN"];
 const reader = process.env["CLAUDE_ARTIFACTS_TOKEN"];

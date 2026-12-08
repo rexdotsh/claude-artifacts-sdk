@@ -9,7 +9,6 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM"],
     "types": ["bun"]
   },

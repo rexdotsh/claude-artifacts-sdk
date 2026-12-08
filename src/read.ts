@@ -1,9 +1,9 @@
-import { type Boot, boot, type ManifestEntry } from "./boot.ts";
-import { fetchFile, type Got, linkOnly, type Reader, refreshToken } from "./content-host.ts";
-import { isTextContentType, mediaType, quotePath, stripServedPage } from "./content.ts";
-import { type CallOptions, isFailure, openSession, type Session } from "./http.ts";
-import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.ts";
-import { type Failure, invalid, type Result } from "./result.ts";
+import { type Boot, boot, type ManifestEntry } from "./boot.js";
+import { fetchFile, type Got, linkOnly, type Reader, refreshToken } from "./content-host.js";
+import { isTextContentType, mediaType, quotePath, stripServedPage } from "./content.js";
+import { type CallOptions, isFailure, openSession, type Session } from "./http.js";
+import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.js";
+import { type Failure, invalid, type Result } from "./result.js";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 // Claude Code 2.1.337 caps one file read at 32 MiB (plus slack for the served copy).

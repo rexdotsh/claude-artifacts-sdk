@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { parseArtifactRef, shortIdFromUuid, uuidFromShortId } from "./ids.ts";
-import { SHORT_ID, UUID } from "./testing.ts";
+import { parseArtifactRef, shortIdFromUuid, uuidFromShortId } from "./ids.js";
+import { SHORT_ID, UUID } from "./testing.js";
 
 test("short id and uuid round trip", () => {
   expect(uuidFromShortId(SHORT_ID)).toBe(UUID);

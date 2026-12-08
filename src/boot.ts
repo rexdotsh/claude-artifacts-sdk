@@ -1,8 +1,8 @@
-import { failureOf } from "./failures.ts";
-import { isRecord, numberField, recordField, stringField } from "./guards.ts";
-import { callApi, isFailure, type Session } from "./http.ts";
-import { type ArtifactRef, isVersionId } from "./ids.ts";
-import { type Failure, unexpected } from "./result.ts";
+import { failureOf } from "./failures.js";
+import { isRecord, numberField, recordField, stringField } from "./guards.js";
+import { callApi, isFailure, type Session } from "./http.js";
+import { type ArtifactRef, isVersionId } from "./ids.js";
+import { type Failure, unexpected } from "./result.js";
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
 

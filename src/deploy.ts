@@ -1,9 +1,9 @@
-import { errorCodes, failureOf, retryAfterSeconds, versionIdIn } from "./failures.ts";
-import { isRecord, stringField } from "./guards.ts";
-import { type Answer, callApi, isFailure, type Session, sleep } from "./http.ts";
-import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.ts";
-import { batchByBytes, UPLOAD_BATCH, type WireFile } from "./publish-wire.ts";
-import { type Failure, unexpected } from "./result.ts";
+import { errorCodes, failureOf, retryAfterSeconds, versionIdIn } from "./failures.js";
+import { isRecord, stringField } from "./guards.js";
+import { type Answer, callApi, isFailure, type Session, sleep } from "./http.js";
+import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.js";
+import { batchByBytes, UPLOAD_BATCH, type WireFile } from "./publish-wire.js";
+import { type Failure, unexpected } from "./result.js";
 
 // Deploy retries, paced as Claude Code 2.1.337 paces them.
 const SETTLE_RESENDS = 2;

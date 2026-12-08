@@ -1,8 +1,8 @@
-import { failureOf } from "./failures.ts";
-import { isRecord, type JsonRecord, recordField, stringField, stringList } from "./guards.ts";
-import { callApi, type CallOptions, isFailure, openSession, type Session } from "./http.ts";
-import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.ts";
-import { type Failure, invalid, type Result, unexpected } from "./result.ts";
+import { failureOf } from "./failures.js";
+import { isRecord, type JsonRecord, recordField, stringField, stringList } from "./guards.js";
+import { callApi, type CallOptions, isFailure, openSession, type Session } from "./http.js";
+import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.js";
+import { type Failure, invalid, type Result, unexpected } from "./result.js";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 

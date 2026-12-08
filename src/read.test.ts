@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { readArtifact } from "./read.ts";
+import { readArtifact } from "./read.js";
 import {
   ASSET_TOKEN,
   type Call,
@@ -12,7 +12,7 @@ import {
   text,
   TOKEN,
   UUID,
-} from "./testing.ts";
+} from "./testing.js";
 
 const PAGE = "<!doctype html><title>t</title><p>hi</p>";
 const isContentHost = (call: Call): boolean =>

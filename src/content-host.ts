@@ -1,7 +1,7 @@
-import { type Boot, boot } from "./boot.ts";
-import { isFailure, readCapped, type Session, transportFailure, USER_AGENT } from "./http.ts";
-import type { ArtifactRef } from "./ids.ts";
-import type { Failure } from "./result.ts";
+import { type Boot, boot } from "./boot.js";
+import { isFailure, readCapped, type Session, transportFailure, USER_AGENT } from "./http.js";
+import type { ArtifactRef } from "./ids.js";
+import type { Failure } from "./result.js";
 
 export type Reader = {
   session: Session;

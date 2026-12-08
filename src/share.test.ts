@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { shareArtifact, type SharingChange } from "./share.ts";
-import { fakeFetch, json, TOKEN, UUID } from "./testing.ts";
+import { shareArtifact, type SharingChange } from "./share.js";
+import { fakeFetch, json, TOKEN, UUID } from "./testing.js";
 
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const FELIX = "0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b";

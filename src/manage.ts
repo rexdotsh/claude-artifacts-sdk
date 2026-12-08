@@ -1,8 +1,8 @@
-import { failureOf } from "./failures.ts";
-import { isRecord, recordField, stringField } from "./guards.ts";
-import { type Answer, callApi, type CallOptions, isFailure, openSession } from "./http.ts";
-import { artifactUrl, isVersionId, parseArtifactRef } from "./ids.ts";
-import { type Failure, invalid, type Result, unexpected } from "./result.ts";
+import { failureOf } from "./failures.js";
+import { isRecord, recordField, stringField } from "./guards.js";
+import { type Answer, callApi, type CallOptions, isFailure, openSession } from "./http.js";
+import { artifactUrl, isVersionId, parseArtifactRef } from "./ids.js";
+import { type Failure, invalid, type Result, unexpected } from "./result.js";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 

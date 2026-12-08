@@ -1,7 +1,7 @@
-import { isRecord, recordField, stringField } from "./guards.ts";
-import type { Answer } from "./http.ts";
-import { isVersionId } from "./ids.ts";
-import type { Failure, PlanCap } from "./result.ts";
+import { isRecord, recordField, stringField } from "./guards.js";
+import type { Answer } from "./http.js";
+import { isVersionId } from "./ids.js";
+import type { Failure, PlanCap } from "./result.js";
 
 const CODE_RE = /^[a-z][a-z0-9_.-]{0,63}$/;
 const TRAILING_CODE_RE = / \[([a-z][a-z0-9_.-]{0,63})\]$/;
