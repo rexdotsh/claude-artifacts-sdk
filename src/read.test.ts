@@ -193,6 +193,29 @@ test.each([
   expect(calls.some(isContentHost)).toBe(fetched);
 });
 
+test("parallel downloads can't spend the same budget", async () => {
+  const files = Array.from({ length: 6 }, (_, i) => ({
+    path: `${i}.txt`,
+    contentType: "text/plain",
+    sha256: sha256("abc"),
+  }));
+  const { fetch } = fakeFetch(async (call) => {
+    if (!isContentHost(call)) {
+      return json(200, { ...memberBoot, files });
+    }
+    await Bun.sleep(5);
+    return text(200, "abc");
+  });
+  const result = await readArtifact(TOKEN, UUID, { fetch, maxTotalBytes: 3 });
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+  expect(result.artifact.files).toHaveLength(1);
+  expect(result.artifact.skipped.map((file) => file.reason)).toEqual(
+    Array.from({ length: 5 }, () => "over_budget"),
+  );
+});
+
 test("quotes each path segment and keeps binary files as bytes", async () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   const { fetch, calls } = fakeFetch((call) =>

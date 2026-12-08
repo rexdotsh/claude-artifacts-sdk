@@ -75,10 +75,14 @@ export const sleep = async (session: Session, ms: number): Promise<Failure | nul
   return aborted ? transportFailure(session, "api.anthropic.com") : null;
 };
 
-/** The body's bytes, or null once it passes `max` (the rest is never downloaded). */
+/**
+ * The body's bytes, or null once it passes `max` or `take` refuses a chunk (the rest is
+ * never downloaded). `take` is charged each chunk as it arrives.
+ */
 export const readCapped = async (
   response: Response,
   max: number,
+  take: (bytes: number) => boolean = () => true,
 ): Promise<Uint8Array<ArrayBuffer> | null> => {
   if (response.body === null) {
     return new Uint8Array(0);
@@ -92,7 +96,7 @@ export const readCapped = async (
       break;
     }
     total += value.byteLength;
-    if (total > max) {
+    if (total > max || !take(value.byteLength)) {
       await reader.cancel();
       return null;
     }

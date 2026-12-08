@@ -20,6 +20,9 @@ export type Got =
   | { kind: "too_big" }
   | { kind: "status"; status: number; denied: boolean };
 
+/** How much one file may download: at most `max` bytes, each chunk charged to `take`. */
+export type Allowance = { max: number; take: (bytes: number) => boolean };
+
 export const linkOnly = (publicMode: boolean): Failure => ({
   ok: false,
   reason: "link_only",
@@ -30,7 +33,7 @@ const getContent = async (
   reader: Reader,
   urlPath: string,
   from: "source" | "served",
-  cap: number,
+  allowance: Allowance,
 ): Promise<Got | Failure> => {
   const host = `${reader.ref.uuid}.frame.claudeusercontent.com`;
   const url = `https://${host}${urlPath}?__frame_t=${encodeURIComponent(reader.token)}`;
@@ -49,7 +52,7 @@ const getContent = async (
         denied: response.status === 401 || response.status === 403,
       };
     }
-    const bytes = await readCapped(response, cap);
+    const bytes = await readCapped(response, allowance.max, allowance.take);
     return bytes === null
       ? { kind: "too_big" }
       : { kind: "ok", from, headers: response.headers, bytes };
@@ -62,12 +65,12 @@ export const fetchFile = async (
   reader: Reader,
   path: string,
   quoted: string,
-  cap: number,
+  allowance: Allowance,
 ): Promise<Got | Failure> => {
   const base = `/_f/${reader.version}`;
   let denied = false;
   if (reader.sourceOffered) {
-    const source = await getContent(reader, `${base}/_src/${quoted}`, "source", cap);
+    const source = await getContent(reader, `${base}/_src/${quoted}`, "source", allowance);
     if (isFailure(source) || source.kind !== "status") {
       return source;
     }
@@ -77,7 +80,7 @@ export const fetchFile = async (
     reader,
     `${base}/${path === "index.html" ? "" : quoted}`,
     "served",
-    cap,
+    allowance,
   );
   return !isFailure(served) && served.kind === "status"
     ? { ...served, denied: denied || served.denied }

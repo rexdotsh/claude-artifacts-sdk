@@ -100,6 +100,38 @@ const skip = (
   skipped: { path: entry.path, reason, size: entry.size, status },
 });
 
+/**
+ * Charges a file's download to the shared budget as it streams, so parallel downloads
+ * can't each spend the same bytes. `keep` refunds whatever the file doesn't keep.
+ */
+const claimBudget = (reader: Reader, reserved: number) => {
+  reader.remaining -= reserved;
+  let charged = reserved;
+  let used = 0;
+  let over = false;
+  const take = (bytes: number): boolean => {
+    used += bytes;
+    const extra = used - charged;
+    if (extra > reader.remaining) {
+      over = true;
+      return false;
+    }
+    if (extra > 0) {
+      reader.remaining -= extra;
+      charged += extra;
+    }
+    return true;
+  };
+  return {
+    allowance: { max: reader.maxFileBytes, take },
+    overBudget: (): boolean => over,
+    keep: (bytes: number): void => {
+      reader.remaining += charged - bytes;
+      charged = bytes;
+    },
+  };
+};
+
 const readFile = async (reader: Reader, entry: ManifestEntry): Promise<Outcome | Failure> => {
   const quoted = quotePath(entry.path);
   if (quoted === null) {
@@ -112,18 +144,21 @@ const readFile = async (reader: Reader, entry: ManifestEntry): Promise<Outcome |
   if (reserved > reader.remaining) {
     return skip(entry, "over_budget");
   }
-  reader.remaining -= reserved;
-  const cap = Math.min(reader.maxFileBytes, reader.remaining + reserved);
-  let got = await fetchFile(reader, entry.path, quoted, cap);
+  const claim = claimBudget(reader, reserved);
+  let got = await fetchFile(reader, entry.path, quoted, claim.allowance);
   if (!isFailure(got) && got.kind === "status" && got.denied) {
-    got = (await refreshToken(reader)) ?? (await fetchFile(reader, entry.path, quoted, cap));
+    got =
+      (await refreshToken(reader)) ??
+      (await fetchFile(reader, entry.path, quoted, claim.allowance));
   }
-  reader.remaining += reserved;
+  if (isFailure(got) || got.kind !== "ok") {
+    claim.keep(0);
+  }
   if (isFailure(got)) {
     return got;
   }
   if (got.kind === "too_big") {
-    return skip(entry, cap === reader.maxFileBytes ? "too_large" : "over_budget");
+    return skip(entry, claim.overBudget() ? "over_budget" : "too_large");
   }
   if (got.kind === "status") {
     return skip(entry, "http_error", got.status);
@@ -134,13 +169,11 @@ const readFile = async (reader: Reader, entry: ManifestEntry): Promise<Outcome |
       bytes: new TextEncoder().encode(stripServedPage(new TextDecoder().decode(got.bytes))),
     };
   }
-  if (got.bytes.byteLength > reader.remaining) {
-    return skip(entry, "over_budget");
-  }
   if (entry.sha256 !== null && (await sha256Hex(got.bytes)) !== entry.sha256) {
+    claim.keep(0);
     return skip(entry, "sha256_mismatch");
   }
-  reader.remaining -= got.bytes.byteLength;
+  claim.keep(got.bytes.byteLength);
   return { file: decode(entry, got) };
 };
 
