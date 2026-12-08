@@ -1,4 +1,4 @@
-import { errorCode, failureOf, retryAfterSeconds, versionIdIn } from "./failures.ts";
+import { errorCodes, failureOf, retryAfterSeconds, versionIdIn } from "./failures.ts";
 import { isRecord, stringField } from "./guards.ts";
 import { type Answer, callApi, isFailure, type Session, sleep } from "./http.ts";
 import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.ts";
@@ -67,10 +67,10 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
     if (answer.status >= 200 && answer.status < 300) {
       return parseDeployed(answer, [session.token]);
     }
-    const code = errorCode(answer);
+    const codes = errorCodes(answer);
     const retryAfter = retryAfterSeconds(answer.headers);
     let waitMs: number | null = null;
-    if (answer.status === 409 && code === "publish_settling") {
+    if (answer.status === 409 && codes.includes("publish_settling")) {
       if (!resend || settles >= SETTLE_RESENDS) {
         return {
           ok: false,
@@ -109,7 +109,7 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
         message: `the publish was cut off partway (HTTP 503): read ${which} before publishing to it again`,
         status: 503,
       };
-    } else if (answer.status === 503 && code === "render_busy" && !retriedRender) {
+    } else if (answer.status === 503 && codes.includes("render_busy") && !retriedRender) {
       retriedRender = true;
       waitMs = Math.min((retryAfter ?? 1) * 1000, WAIT_MAX_MS);
     } else if (answer.status === 503 && busy < BUSY_ATTEMPTS) {

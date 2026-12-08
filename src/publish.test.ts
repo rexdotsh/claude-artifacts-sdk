@@ -192,6 +192,19 @@ test.each([
     1,
   ],
   [
+    "the CLI's older plan cap code is not retried",
+    () => json(429, { error: "daily_new" }, { "retry-after": "0" }),
+    { reason: "rate_limited", planCap: "daily_new" },
+    1,
+  ],
+  [
+    "a plan cap behind another code is not retried",
+    () =>
+      json(429, { reason: "quota", error: "frame_daily_push_cap_reached" }, { "retry-after": "0" }),
+    { reason: "rate_limited", planCap: "daily_pushes" },
+    1,
+  ],
+  [
     "a rate limit is retried once",
     () => json(429, { error: "slow down" }, { "retry-after": "0" }),
     { reason: "rate_limited", planCap: null },

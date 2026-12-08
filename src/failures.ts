@@ -5,9 +5,12 @@ import type { Failure, PlanCap } from "./result.ts";
 
 const CODE_RE = /^[a-z][a-z0-9_.-]{0,63}$/;
 const TRAILING_CODE_RE = / \[([a-z][a-z0-9_.-]{0,63})\]$/;
+// Claude Code 2.1.337's cap codes, and the older ones the CLI knows.
 const PLAN_CAPS: Readonly<Record<string, PlanCap>> = {
   frame_daily_publish_cap_reached: "daily_new",
   frame_daily_push_cap_reached: "daily_pushes",
+  daily_new: "daily_new",
+  daily_pushes: "daily_pushes",
 };
 
 export const retryAfterSeconds = (headers: Headers): number | null => {
@@ -22,27 +25,19 @@ export const retryAfterSeconds = (headers: Headers): number | null => {
   return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 };
 
-/** The machine-readable code of an error answer: its refusal header, `reason`, or `error`. */
-export const errorCode = (answer: Answer): string | null => {
-  const header = answer.headers.get("x-frame-refusal");
-  if (header !== null && CODE_RE.test(header)) {
-    return header;
-  }
+/** Every machine-readable code an error answer carries: its refusal header, `reason`, `error`, `code`. */
+export const errorCodes = (answer: Answer): string[] => {
   const { body } = answer;
-  if (typeof body === "string") {
-    return TRAILING_CODE_RE.exec(body.trimEnd())?.[1] ?? null;
-  }
-  if (!isRecord(body)) {
-    return null;
-  }
-  const nested = recordField(body, "error");
+  const nested = isRecord(body) ? recordField(body, "error") : null;
   const candidates = [
-    stringField(body, "reason"),
-    stringField(body, "error"),
-    stringField(body, "code"),
+    answer.headers.get("x-frame-refusal"),
+    typeof body === "string" ? (TRAILING_CODE_RE.exec(body.trimEnd())?.[1] ?? null) : null,
+    ...(isRecord(body)
+      ? [stringField(body, "reason"), stringField(body, "error"), stringField(body, "code")]
+      : []),
     nested === null ? null : stringField(nested, "code"),
   ];
-  return candidates.find((code) => code !== null && CODE_RE.test(code)) ?? null;
+  return candidates.filter((code): code is string => code !== null && CODE_RE.test(code));
 };
 
 const redact = (text: string, secrets: readonly string[]): string => {
@@ -89,7 +84,7 @@ const said = (answer: Answer, secrets: readonly string[]): string => {
 /** A non-2xx answer as a typed failure. */
 export const failureOf = (answer: Answer, secrets: readonly string[]): Failure => {
   const { status, body } = answer;
-  const code = errorCode(answer);
+  const codes = errorCodes(answer);
   if (status < 400) {
     return { ok: false, reason: "unexpected", message: `unexpected HTTP ${status}`, status };
   }
@@ -122,7 +117,7 @@ export const failureOf = (answer: Answer, secrets: readonly string[]): Failure =
     };
   }
   if (status === 429) {
-    const planCap = code === null ? null : (PLAN_CAPS[code] ?? null);
+    const planCap = codes.map((code) => PLAN_CAPS[code]).find((cap) => cap !== undefined) ?? null;
     return {
       ok: false,
       reason: "rate_limited",
@@ -147,6 +142,6 @@ export const failureOf = (answer: Answer, secrets: readonly string[]): Failure =
     reason: "refused",
     message: `refused (${said(answer, secrets)})`,
     status,
-    code,
+    code: codes[0] ?? null,
   };
 };
