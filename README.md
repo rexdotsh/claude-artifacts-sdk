@@ -35,7 +35,7 @@ if (!result.ok) {
 |---|---|
 | `readArtifact(token, id, { paths?, maxFileBytes?, maxTotalBytes? })` | Live version, manifest, and file bytes. Text types come back as `text`, others as `bytes`; files it didn't read are in `skipped` with a reason |
 | `publishArtifact(token, { id?, files, remove?, title?, icon?, favicon?, description?, label?, note?, mode?, baseVersion?, force? })` | Create (no `id`) or update. `index.html` is the page. A new artifact is private; an update without a `title` keeps the live one (the server needs one on every publish) |
-| `getSharing(token, id)` / `shareArtifact(token, id, change)` | Who it's shared with; narrow it with `{ audience: "private" }` or `{ remove: [accountUuid] }`. Widening (org, people, public link) is refused to OAuth sign-ins (`refused`, code `oauth_widen`): the owner does it in the Share menu on claude.ai |
+| `getSharing(token, id)` / `shareArtifact(token, id, change)` | Who it's shared with; narrow it with `{ audience: "private" }` or `{ remove: [accountUuid] }`. Widening (org, people, public link) is refused to OAuth sign-ins (`refused`, code `oauth_widen`), and a publish can't set an audience either (Claude Code 2.1.337's deploy body has no such field; new artifacts are private): the owner does it in the Share menu on claude.ai |
 | `listVersions(token, id)` | Version history (owner only) |
 | `listArtifacts(token, { scope?, limit?, pageToken? })` | One page of your gallery (`mine`, `shared`, `all`) |
 | `deleteArtifact(token, id)` | Delete for everyone; no undo |
@@ -50,7 +50,7 @@ An `id` is any of: `claude.ai/artifact/<short id>`, `claude.ai/code/artifact/<uu
 | Reason | Meaning |
 |---|---|
 | `not_found` | 404: no such artifact, or not shared with this account. `neverPublished` when it exists but has no version yet |
-| `link_only` | The account may open it, but the server issued no asset token: shared by public link only, not with the account or its organization. Ask the owner to share it with the organization |
+| `link_only` | The account may open it, but the server issued no asset token, so its files can't be read (seen for a public-link artifact read from outside its organization; a reader in the same organization reads it normally). Ask the owner to share it with the organization |
 | `refused` | The server refused (403, 400, 422…); `code` carries its machine-readable reason (e.g. `org_mismatch`, `not_owner`) |
 | `unauthorized` | 401: the token was rejected (expired, revoked, or not a claude.ai OAuth token) |
 | `rate_limited` | 429; `retryAfterSeconds`, and `planCap` (`daily_new`, `daily_pushes`) when a plan's daily limit is reached |
