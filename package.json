@@ -16,13 +16,13 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
     "check": "bun run lint && bun run typecheck && bun test",
     "fix": "oxlint --fix && oxfmt",
     "lint": "oxfmt --check && oxlint",
     "live": "bun live/check.ts",
     "typecheck": "tsc --noEmit -p .",
-    "prepublishOnly": "tsc -p tsconfig.build.json"
+    "prepublishOnly": "bun run dist",
+    "dist": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "1.4.3",
