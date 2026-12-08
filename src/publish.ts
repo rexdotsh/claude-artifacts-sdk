@@ -21,7 +21,7 @@ export type PublishInput = {
   files?: readonly PublishFile[];
   /** Published paths to delete (patch mode only). */
   remove?: readonly string[];
-  /** Required for a new artifact. */
+  /** Required for a new artifact; an update without one keeps the live title. */
   title?: string;
   favicon?: string;
   /** One generic word for the tab icon, e.g. `chart`. */
@@ -98,13 +98,19 @@ export const publishArtifact = async (
   if (isFailure(session)) {
     return session;
   }
+  // The server wants a title on every publish: an update without one keeps the live title.
   let baseVersion = input.baseVersion ?? null;
-  if (target !== null && mode === "patch" && baseVersion === null) {
+  let title = input.title ?? null;
+  if (target !== null && ((mode === "patch" && baseVersion === null) || title === null)) {
     const live = await boot(session, target);
     if (isFailure(live)) {
       return live;
     }
-    baseVersion = live.version;
+    baseVersion ??= mode === "patch" ? live.version : null;
+    title ??= live.title;
+  }
+  if (title === null) {
+    return invalid("pass a title: the artifact has none to keep");
   }
 
   let slug = target?.uuid ?? null;
@@ -140,7 +146,7 @@ export const publishArtifact = async (
     ...removals.map((path): [string, ManifestValue] => [path, null]),
   ];
   const parts = chunk(entries, MANIFEST_MAX);
-  const meta = metaOf(input);
+  const meta = { ...metaOf(input), title };
   let deployed: Deployed | null = null;
   for (const [index, part] of parts.entries()) {
     // Later parts patch onto the version the previous part made.

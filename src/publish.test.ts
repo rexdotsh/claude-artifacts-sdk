@@ -101,7 +101,7 @@ test("splits a big manifest so each request stays within 256 entries, each part 
   expect(Object.keys(second?.["manifest"] ?? {})).toHaveLength(44);
 });
 
-test("an update patches onto the live version when no base version is given", async () => {
+test("an update patches onto the live version and keeps its title when neither is given", async () => {
   const { fetch, calls } = fakeFetch((call) =>
     call.method === "GET" ? json(200, memberBoot) : json(200, { slug: UUID, version: "v2" }),
   );
@@ -111,6 +111,7 @@ test("an update patches onto the live version when no base version is given", as
     { fetch },
   );
   expect(sent(calls[1])).toEqual({
+    title: memberBoot.title,
     manifest: { "a.css": { content: "a{}", contentType: "text/css" }, "old.css": null },
     mode: "patch",
     slug: UUID,
