@@ -7,6 +7,8 @@ export {
   shortIdFromUuid,
   uuidFromShortId,
 } from "./ids.ts";
+export { type Published, publishArtifact, type PublishInput } from "./publish.ts";
+export type { PublishFile } from "./publish-wire.ts";
 export {
   type Artifact,
   type ArtifactFile,
