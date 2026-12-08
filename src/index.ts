@@ -7,6 +7,14 @@ export {
   shortIdFromUuid,
   uuidFromShortId,
 } from "./ids.ts";
+export {
+  type ArtifactVersion,
+  deleteArtifact,
+  listArtifacts,
+  type ListedArtifact,
+  type ListOptions,
+  listVersions,
+} from "./manage.ts";
 export { type Published, publishArtifact, type PublishInput } from "./publish.ts";
 export type { PublishFile } from "./publish-wire.ts";
 export {
@@ -17,3 +25,4 @@ export {
   type SkippedFile,
 } from "./read.ts";
 export type { Failure, PlanCap, Result } from "./result.ts";
+export { getSharing, shareArtifact, type Sharing, type SharingChange } from "./share.ts";
