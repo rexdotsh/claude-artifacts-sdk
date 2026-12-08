@@ -6,6 +6,7 @@ import { type Call, fakeFetch, json, memberBoot, text, TOKEN, UUID } from "./tes
 
 const NEW_UUID = "00000000-0000-4000-8000-0000000000aa";
 const PAGE = { path: "index.html", content: "<title>t</title>" };
+const CHUNK_14_MIB = new Uint8Array(14 * 1024 * 1024);
 
 const sent = (call: Call | undefined): Record<string, unknown> => {
   const body: unknown = JSON.parse(call?.body ?? "null");
@@ -57,6 +58,10 @@ test.each([
   ["path escaping the artifact", [PAGE, { path: "../a.txt", content: "x" }]],
   ["reserved path", [PAGE, { path: "_f/a.txt", content: "x" }]],
   ["new artifact without a page", [{ path: "a.txt", content: "x" }]],
+  [
+    "over 64 MiB in all",
+    [PAGE, ...Array.from({ length: 5 }, (_, i) => ({ path: `${i}.png`, content: CHUNK_14_MIB }))],
+  ],
 ])("refuses before sending anything: %s", async (_name, files) => {
   const { fetch, calls } = fakeFetch(() => json(200, {}));
   expect(await publishArtifact(TOKEN, { title: "t", files }, { fetch })).toMatchObject({

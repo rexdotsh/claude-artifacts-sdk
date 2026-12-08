@@ -35,6 +35,25 @@ export type ManifestValue =
 const encoder = new TextEncoder();
 const strictDecoder = new TextDecoder("utf-8", { fatal: true });
 
+/** UTF-8 size of a string without encoding it. */
+const utf8Length = (text: string): number => {
+  let length = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const next = text.charCodeAt(i + 1);
+    if (code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+      length += 4;
+      i++;
+    } else {
+      length += code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+    }
+  }
+  return length;
+};
+
+const sizeOf = (file: PublishFile): number =>
+  typeof file.content === "string" ? utf8Length(file.content) : file.content.byteLength;
+
 const base64 = (bytes: Uint8Array): string => {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -64,16 +83,20 @@ export const wireFile = (file: PublishFile): WireFile | Failure => {
     if (typeof file.content === "string") {
       return invalid(`${file.path}: ${contentType} is binary; pass its content as bytes`);
     }
+    if (file.content.byteLength > BINARY_FILE_MAX) {
+      return invalid(`${file.path} is over the 15 MiB limit for a binary file`);
+    }
     const bytes = new Uint8Array(file.content);
-    return bytes.byteLength > BINARY_FILE_MAX
-      ? invalid(`${file.path} is over the 15 MiB limit for a binary file`)
-      : {
-          path: file.path,
-          contentType,
-          wire: base64(bytes),
-          wireBytes: Math.ceil(bytes.byteLength / 3) * 4,
-          bytes,
-        };
+    return {
+      path: file.path,
+      contentType,
+      wire: base64(bytes),
+      wireBytes: Math.ceil(bytes.byteLength / 3) * 4,
+      bytes,
+    };
+  }
+  if (sizeOf(file) > TEXT_FILE_MAX) {
+    return invalid(`${file.path} is over the 16 MiB limit for a text file`);
   }
   const text = textOf(file);
   // A U+FFFD is almost always text decoded with the wrong encoding (or a lone surrogate).
@@ -86,15 +109,13 @@ export const wireFile = (file: PublishFile): WireFile | Failure => {
   if (new TextDecoder().decode(bytes) !== text) {
     return invalid(`${file.path} holds an unpaired surrogate`);
   }
-  return bytes.byteLength > TEXT_FILE_MAX
-    ? invalid(`${file.path} is over the 16 MiB limit for a text file`)
-    : {
-        path: file.path,
-        contentType,
-        wire: text,
-        wireBytes: encoder.encode(JSON.stringify(text)).byteLength - 2,
-        bytes,
-      };
+  return {
+    path: file.path,
+    contentType,
+    wire: text,
+    wireBytes: encoder.encode(JSON.stringify(text)).byteLength - 2,
+    bytes,
+  };
 };
 
 /** The files checked and encoded, page first; or why they can't be published. */
@@ -118,6 +139,9 @@ export const wireFiles = (
   if (removals.includes("index.html")) {
     return invalid("index.html is the page itself and can't be removed");
   }
+  if (files.reduce((sum, file) => sum + sizeOf(file), 0) > PUBLISH_MAX) {
+    return invalid("one publish sends at most 64 MiB; publish the rest in another update");
+  }
   const encoded: WireFile[] = [];
   for (const file of files) {
     const wired = wireFile(file);
@@ -125,10 +149,6 @@ export const wireFiles = (
       return wired;
     }
     encoded.push(wired);
-  }
-  const total = encoded.reduce((sum, file) => sum + file.bytes.byteLength, 0);
-  if (total > PUBLISH_MAX) {
-    return invalid("one publish sends at most 64 MiB; publish the rest in another update");
   }
   return encoded.toSorted(
     (a, b) => Number(b.path === "index.html") - Number(a.path === "index.html"),
