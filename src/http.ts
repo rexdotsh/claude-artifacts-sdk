@@ -1,4 +1,4 @@
-import type { Failure } from "./result.js";
+import { type Failure, unexpected } from "./result.js";
 
 /** The Claude Code release whose artifact protocol this library follows. */
 export const CLAUDE_CODE_VERSION = "2.1.337";
@@ -178,14 +178,14 @@ export const callApi = async (
     });
     const bytes = await readCapped(response, session.maxApiResponseBytes);
     if (bytes === null) {
-      return {
-        ok: false,
-        reason: "unexpected",
-        message: "api.anthropic.com answered with an oversized body",
-        status: response.status,
-      };
+      return unexpected("api.anthropic.com answered with an oversized body", response.status);
     }
-    return { status: response.status, headers: response.headers, body: parseBody(bytes) };
+    const body = parseBody(bytes);
+    // Unlike failure messages, successful metadata flows straight to callers and the content host.
+    if (response.ok && session.token !== "" && JSON.stringify(body).includes(session.token)) {
+      return unexpected("api.anthropic.com echoed the access token", response.status);
+    }
+    return { status: response.status, headers: response.headers, body };
   } catch {
     return transportFailure(session, "api.anthropic.com");
   }

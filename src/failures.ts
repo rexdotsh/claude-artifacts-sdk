@@ -59,7 +59,7 @@ export const versionIdIn = (value: string | null, secrets: readonly string[]): s
     : null;
 
 /** What the server said, redacted and cut to one short line. */
-export const serverText = (answer: Answer, secrets: readonly string[]): string => {
+const serverText = (answer: Answer, secrets: readonly string[]): string => {
   const { body } = answer;
   let text = "";
   if (typeof body === "string") {
@@ -84,7 +84,7 @@ const said = (answer: Answer, secrets: readonly string[]): string => {
 /** A non-2xx answer as a typed failure. */
 export const failureOf = (answer: Answer, secrets: readonly string[]): Failure => {
   const { status, body } = answer;
-  const codes = errorCodes(answer);
+  const codes = errorCodes(answer).filter((code) => redact(code, secrets) === code);
   if (status < 400) {
     return { ok: false, reason: "unexpected", message: `unexpected HTTP ${status}`, status };
   }
