@@ -1,6 +1,7 @@
+import { sha256Hex } from "./content.js";
 import { errorCodes, failureOf, retryAfterSeconds, versionIdIn } from "./failures.js";
 import { isRecord, stringField } from "./guards.js";
-import { type Answer, callApi, isFailure, type Session, sleep } from "./http.js";
+import { type Answer, callApi, isFailure, sendApi, type Session, sleep } from "./http.js";
 import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.js";
 import { batchByBytes, UPLOAD_BATCH, type WireFile } from "./publish-wire.js";
 import { type Failure, unexpected } from "./result.js";
@@ -66,7 +67,7 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
   let retriedRender = false;
   for (;;) {
     const path = `/api/frame/deploy/direct?attempt_id=${attempt}${resend ? "&resend=1" : ""}`;
-    const answer = await callApi(session, "POST", path, { body });
+    const answer = await sendApi(session, "POST", path, { body });
     if (isFailure(answer)) {
       if (answer.reason !== "network" || !named || resentAfterSilence) {
         return unknownOutcome(answer, named);
@@ -137,17 +138,6 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
   }
 };
 
-const uploadAnswer = async (
-  session: Session,
-  path: string,
-  body: unknown,
-): Promise<Answer | Failure> => {
-  const answer = await callApi(session, "POST", path, { body });
-  return isFailure(answer) || (answer.status >= 200 && answer.status < 300)
-    ? answer
-    : failureOf(answer, [session.token]);
-};
-
 /** prepare → upload: stages files by hash, for publishes over one request's inline budget. */
 export const stage = async (
   session: Session,
@@ -156,15 +146,13 @@ export const stage = async (
 ): Promise<{ slug: string; hashes: Map<string, string> } | Failure> => {
   const hashes = new Map<string, string>();
   for (const file of files) {
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", file.bytes));
-    hashes.set(
-      file.path,
-      Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""),
-    );
+    hashes.set(file.path, await sha256Hex(file.bytes));
   }
-  const prepared = await uploadAnswer(session, "/api/frame/deploy/prepare", {
-    ...(slug !== null && { slug }),
-    shas: [...new Set(hashes.values())],
+  const prepared = await callApi(session, "POST", "/api/frame/deploy/prepare", {
+    body: {
+      ...(slug !== null && { slug }),
+      shas: [...new Set(hashes.values())],
+    },
   });
   if (isFailure(prepared)) {
     return prepared;
@@ -181,13 +169,15 @@ export const stage = async (
   }
   const wanted = files.filter((file) => missing.includes(hashes.get(file.path)));
   for (const batch of batchByBytes(wanted, UPLOAD_BATCH)) {
-    const uploaded = await uploadAnswer(session, "/api/frame/upload", {
-      slug: reserved,
-      files: batch.map((file) => ({
-        path: file.path,
-        content: file.wire,
-        contentType: file.contentType,
-      })),
+    const uploaded = await callApi(session, "POST", "/api/frame/upload", {
+      body: {
+        slug: reserved,
+        files: batch.map((file) => ({
+          path: file.path,
+          content: file.wire,
+          contentType: file.contentType,
+        })),
+      },
     });
     if (isFailure(uploaded)) {
       return uploaded;

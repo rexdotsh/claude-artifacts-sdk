@@ -8,6 +8,7 @@ import {
   MANIFEST_MAX,
   type ManifestValue,
   type PublishFile,
+  type WireFile,
   wireFiles,
 } from "./publish-wire.js";
 import { type Failure, invalid, type Result, unexpected } from "./result.js";
@@ -51,17 +52,6 @@ const resolveTarget = (input: PublishInput): ArtifactRef | null | Failure => {
     return null;
   }
   return parseArtifactRef(input.id) ?? invalid("not a claude.ai artifact link or id");
-};
-
-const metaOf = (input: PublishInput): Record<string, string> => {
-  const meta: Record<string, string> = {};
-  for (const key of ["title", "favicon", "icon", "description", "label", "note"] as const) {
-    const value = input[key];
-    if (value !== undefined) {
-      meta[key] = value;
-    }
-  }
-  return meta;
 };
 
 /** Create or update an artifact. */
@@ -116,14 +106,14 @@ export const publishArtifact = async (
 
   let slug = target?.uuid ?? null;
   let budget = INLINE_BUDGET;
-  const inline = new Set<string>();
+  const staged: WireFile[] = [];
   for (const file of wired) {
     if (file.path === "index.html" || file.wireBytes <= budget) {
       budget -= file.wireBytes;
-      inline.add(file.path);
+    } else {
+      staged.push(file);
     }
   }
-  const staged = wired.filter((file) => !inline.has(file.path));
   let hashes = new Map<string, string>();
   if (staged.length > 0) {
     const result = await stage(session, staged, slug);
@@ -147,12 +137,17 @@ export const publishArtifact = async (
     ...removals.map((path): [string, ManifestValue] => [path, null]),
   ];
   const parts = chunk(entries, MANIFEST_MAX);
-  const meta = { ...metaOf(input), title };
+  const { favicon, icon, description, label, note } = input;
   let deployed: Deployed | null = null;
   for (const [index, part] of parts.entries()) {
     // Later parts patch onto the version the previous part made.
     const body: Body = {
-      ...meta,
+      title,
+      favicon,
+      icon,
+      description,
+      label,
+      note,
       manifest: Object.fromEntries(part),
       mode: index === 0 ? mode : "patch",
       ...(slug !== null && { slug }),
