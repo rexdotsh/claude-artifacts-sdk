@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Read, publish and share Claude artifacts (claude.ai frames) with a claude.ai OAuth token",
+  "repository": "github:rexdotsh/claude-artifacts-sdk",
   "files": [
     "src",
+    "!src/**/*.test.ts",
+    "!src/testing.ts",
     "dist"
   ],
   "type": "module",
