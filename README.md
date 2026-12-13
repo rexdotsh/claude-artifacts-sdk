@@ -16,7 +16,7 @@ Bun imports `src/index.ts` directly. **Git installs do not build `dist/`.** For 
 
 ## Sharing
 
-**Publishing cannot share with an organization.** New artifacts are private. A publish has no audience field, and OAuth can only narrow existing access. To share with your organization, add people or enable a public link, use **Share** on claude.ai (`403 oauth_widen` through the API). Folders are browser-only (`403 folder_session_only`).
+**Publishing cannot share with an organization.** New artifacts are private. A publish has no audience field, and OAuth can only narrow existing access. To share with your organization, add people or turn on a public link, use **Share** on claude.ai; the API refuses these (`403 oauth_widen`). Folders are browser-only (`403 folder_session_only`).
 
 ## API
 
