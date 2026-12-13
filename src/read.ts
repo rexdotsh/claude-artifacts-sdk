@@ -217,6 +217,11 @@ export const readArtifact = async (
   if (ref === null) {
     return invalid("not a claude.ai artifact link or id");
   }
+  for (const limit of [options.maxFileBytes, options.maxTotalBytes]) {
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0)) {
+      return invalid("maxFileBytes and maxTotalBytes must be non-negative whole numbers");
+    }
+  }
   const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
   if (isFailure(session)) {
     return session;

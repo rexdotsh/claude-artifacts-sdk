@@ -65,6 +65,7 @@ test.each([
   ["binary type given as a string", [PAGE, { path: "a.png", content: "x" }]],
   ["text type that isn't UTF-8", [PAGE, { path: "a.txt", content: new Uint8Array([0xff, 0xfe]) }]],
   ["unknown extension", [PAGE, { path: "a.bin", content: new Uint8Array([1]) }]],
+  ["inherited extension", [PAGE, { path: "a.constructor", content: new Uint8Array([1]) }]],
   ["duplicate path", [PAGE, PAGE]],
   ["path escaping the artifact", [PAGE, { path: "../a.txt", content: "x" }]],
   ["reserved path", [PAGE, { path: "_f/a.txt", content: "x" }]],
@@ -219,7 +220,7 @@ test.each([
   ],
   [
     "a rate limit is retried once",
-    () => json(429, { error: "slow down" }, { "retry-after": "0" }),
+    () => json(429, { error: "constructor" }, { "retry-after": "0" }),
     { reason: "rate_limited", planCap: null },
     2,
   ],

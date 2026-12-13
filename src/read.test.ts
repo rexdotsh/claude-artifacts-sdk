@@ -225,13 +225,9 @@ test("parallel downloads can't spend the same budget", async () => {
     contentType: "text/plain",
     sha256: sha256("abc"),
   }));
-  const { fetch } = fakeFetch(async (call) => {
-    if (!isContentHost(call)) {
-      return json(200, { ...memberBoot, files });
-    }
-    await Bun.sleep(5);
-    return text(200, "abc");
-  });
+  const { fetch } = fakeFetch((call) =>
+    isContentHost(call) ? text(200, "abc") : json(200, { ...memberBoot, files }),
+  );
   const result = await readArtifact(TOKEN, UUID, { fetch, maxTotalBytes: 3 });
   if (!result.ok) {
     throw new Error(result.message);
@@ -288,17 +284,21 @@ test("an artifact shared in from outside is read from its served copy unless the
   ]);
 });
 
-test.each([-1, 0, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31])(
-  "a timeoutMs of %p is invalid, not a throw",
-  async (timeoutMs) => {
-    const { fetch, calls } = fakeFetch(() => json(200, memberBoot));
-    expect(await readArtifact(TOKEN, UUID, { fetch, timeoutMs })).toMatchObject({
-      ok: false,
-      reason: "invalid",
-    });
-    expect(calls).toHaveLength(0);
-  },
-);
+test.each([
+  { timeoutMs: -1 },
+  { timeoutMs: 0 },
+  { timeoutMs: 0.5 },
+  { timeoutMs: 2 ** 31 },
+  { maxApiResponseBytes: Number.NaN },
+  { maxFileBytes: Number.NaN },
+  { maxTotalBytes: Number.POSITIVE_INFINITY },
+])("invalid limits fail before fetching: %p", async (options) => {
+  const { fetch, calls } = fakeFetch(() => json(200, memberBoot));
+  expect(await readArtifact(TOKEN, UUID, { fetch, ...options })).toMatchObject({
+    reason: "invalid",
+  });
+  expect(calls).toHaveLength(0);
+});
 
 test("sends a link's share key with the read", async () => {
   const { fetch, calls } = fakeFetch(() => text(404, "not found"));

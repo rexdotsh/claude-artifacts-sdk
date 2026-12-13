@@ -1,4 +1,4 @@
-import { type Failure, unexpected } from "./result.js";
+import { type Failure, invalid, unexpected } from "./result.js";
 
 /** The Claude Code release whose artifact protocol this library follows. */
 export const CLAUDE_CODE_VERSION = "2.1.337";
@@ -41,20 +41,12 @@ export const openSession = (
   defaultTimeoutMs: number,
 ): Session | Failure => {
   const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > TIMEOUT_MAX_MS) {
-    return {
-      ok: false,
-      reason: "invalid",
-      message: "timeoutMs must be a positive number of milliseconds",
-    };
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > TIMEOUT_MAX_MS) {
+    return invalid(`timeoutMs must be a whole number from 1 to ${TIMEOUT_MAX_MS}`);
   }
   const maxApiResponseBytes = options.maxApiResponseBytes ?? API_BODY_MAX;
   if (!Number.isSafeInteger(maxApiResponseBytes) || maxApiResponseBytes <= 0) {
-    return {
-      ok: false,
-      reason: "invalid",
-      message: "maxApiResponseBytes must be a positive whole number",
-    };
+    return invalid("maxApiResponseBytes must be a positive whole number");
   }
   const deadline = AbortSignal.timeout(timeoutMs);
   return {
