@@ -43,4 +43,4 @@ Write a test only for a bug that would hurt someone and that types or lint would
 - Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`. Imperative, lowercase summary.
 - Small logical commits straight to `main`; no AI attribution trailers.
 - Check `git diff --cached --stat` before every commit. Never commit `node_modules`, `dist`, tokens or unsanitized responses.
-- This repository is private and is never published to npm.
+- This repository is public and is never published to npm. Keep git installs script-free: `dist` runs only on explicit builds or via `prepublishOnly`.

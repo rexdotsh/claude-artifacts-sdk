@@ -1,6 +1,6 @@
 # claude-artifacts-sdk
 
-Read, publish and share Claude artifacts (claude.ai "frames") from TypeScript, with a claude.ai OAuth access token. Zero runtime dependencies; runs on Bun and Node ≥20.
+Read, publish and manage Claude artifacts (claude.ai "frames") from TypeScript with a claude.ai OAuth access token. Zero runtime dependencies. Runs on Bun or, after compilation, Node ≥20.3.
 
 > **Unofficial.** This speaks a private, undocumented API, reverse-engineered from Claude Code (checked against **Claude Code 2.1.337**, see `CLAUDE_CODE_VERSION`) and from [claude-artifact-cli](https://github.com/nikships/claude-artifact-cli). Anthropic can change or close it at any time.
 
@@ -12,7 +12,11 @@ Not on npm. Add it as a git dependency:
 bun add github:rexdotsh/claude-artifacts-sdk
 ```
 
-Bun imports the TypeScript source directly; npm/pnpm build `dist/` on install (`prepare`).
+Bun imports `src/index.ts` directly. **Git installs do not build `dist/`.** For Node, clone the repo, run `bun install --frozen-lockfile` and `bun run dist`, then import the compiled `dist/index.js` from that checkout.
+
+## Sharing
+
+**Publishing cannot share with an organization.** New artifacts are private. A publish has no audience field, and OAuth can only narrow existing access. To share with your organization, add people or enable a public link, use **Share** on claude.ai (`403 oauth_widen` through the API). Folders are browser-only (`403 folder_session_only`).
 
 ## API
 
@@ -33,13 +37,13 @@ if (!result.ok) {
 
 | Function | Does |
 |---|---|
-| `readArtifact(token, id, { select?, maxFileBytes?, maxTotalBytes? })` | Live version, manifest, and file bytes (`select` picks which manifest entries to read; `isTextContentType` helps pick text only). Text types come back as `text`, others as `bytes`; files it didn't read are in `skipped` with a reason |
+| `readArtifact(token, id, { select?, maxFileBytes?, maxTotalBytes? })` | Live version, manifest, and selected files. Text types come back as `text`, others as `bytes`. `skipped` explains failed or oversized downloads, not files excluded by `select`. Defaults: 32 MiB per file, 64 MiB total. |
 | `publishArtifact(token, { id?, files, remove?, title?, icon?, favicon?, description?, label?, note?, mode?, baseVersion?, force? })` | Create (no `id`) or update. `index.html` is the page. A new artifact is private; an update without a `title` keeps the live one (the server needs one on every publish) |
-| `getSharing(token, id)` / `shareArtifact(token, id, change)` | Who it's shared with; narrow it with `{ audience: "private" }` or `{ remove: [accountUuid] }`. Widening (org, people, public link) is refused to OAuth sign-ins (`refused`, code `oauth_widen`), a publish can't set an audience (Claude Code 2.1.337's deploy body has no such field; new artifacts are private), and folders are browser-only (`/api/frame/folders` answers 403 `folder_session_only`): the owner does it in the Share menu on claude.ai |
+| `getSharing(token, id)` / `shareArtifact(token, id, change)` | Inspect access or narrow it with `{ audience: "private" }` or `{ remove: [accountUuid] }`. Removing named grants does not remove organization access. |
 | `listVersions(token, id)` | Version history (owner only) |
 | `listArtifacts(token, { scope?, limit?, pageToken? })` | One page of your gallery (`mine`, `shared`, `all`) |
 | `deleteArtifact(token, id)` | Delete for everyone; no undo |
-| `parseArtifactRef(input)`, `shortIdFromUuid`, `uuidFromShortId` | Link and id parsing |
+| `parseArtifactRef(input)`, `artifactUrl(ref)`, `shortIdFromUuid`, `uuidFromShortId` | Parse links and IDs, or build a canonical link |
 | `contentTypeForPath(path)`, `isTextContentType(type)` | The content type Claude Code gives an extension, and whether a type reads as text |
 
 Versions are the strings the server sends (e.g. `1795888823-0ad9`); a boot whose `ver` isn't one (a number, say) is `unexpected`.
@@ -67,13 +71,13 @@ An `id` is any of: `claude.ai/artifact/<short id>`, `claude.ai/code/artifact/<uu
 
 1. **Boot.** `GET https://api.anthropic.com/api/frame/{uuid}?via=model_read&bk=probe` with `Authorization: Bearer <token>`, `anthropic-beta: oauth-2025-04-20`, `Accept: application/json, application/vnd.ant.frame-refusal+json`, and Claude Code's `X-Frame-CP` / `X-Frame-Surface` / `X-Frame-Platform` / `X-Frame-Client-Version` / `X-Frame-Session-Id` headers. Without the `X-Frame-*` headers the API answers 404. The boot carries the live version (`ver`), the file manifest, and a short-lived `assetToken`.
 2. **Bytes.** `GET https://{uuid}.frame.claudeusercontent.com/_f/{ver}/_src/{path}?__frame_t={assetToken}` — the stored source, with the asset token only (the OAuth token never goes there), no redirects. When the source isn't offered (an artifact shared in from outside that the reader can't write to) or fails, the served copy at `/_f/{ver}/{path}` (`/` for `index.html`) is used, with the frame runtime and comments trailer stripped from the page; that gives back the exact source. A 401/403 boots once more for a fresh token. Files are checked against the manifest's sha256 when it has one, skipped by manifest size before fetching, and capped while streaming.
-3. **Publish.** `POST /api/frame/deploy/direct?attempt_id=…` with `{ manifest, mode, slug?, baseVersion?, force?, title, … }`. Text types go as raw strings, everything else base64. At most 256 manifest entries per request: a bigger publish is split, each later request patching onto the version the previous one made. Files over a request's 12 MiB inline budget are staged by hash first (`/deploy/prepare`, `/upload`). A send with no answer, or a 503, is re-sent with `resend=1` under the same attempt id, so the server answers a publish it already stored instead of storing it twice; `409 publish_settling` is followed up to twice, and a 429 that isn't a plan cap is retried once.
+3. **Publish.** `POST /api/frame/deploy/direct?attempt_id=…` sends text as strings and binary data as base64. Each request carries up to 256 manifest entries; later requests patch the preceding version. `index.html` stays inline. Assets beyond the 12 MiB inline budget are staged by hash (`/deploy/prepare`, `/upload`). After a lost response, only a publish with an assigned UUID is retried, with `resend=1` and the same attempt ID. A 503 naming the artifact stops the publish. Check the live version before retrying a partial publish.
 4. **Share.** `GET /api/frame/perm/{uuid}`, then `PATCH` the change with `If-Match: <settings version>`, so a change someone made meanwhile is refused (`conflict`) rather than overwritten. The server only lets an OAuth sign-in narrow access: anything that gives someone more access is `403 oauth_widen`.
 
 ## Development
 
 ```sh
-bun install
+bun install --frozen-lockfile
 bun run check                              # format, lint, typecheck, tests
 CLAUDE_ARTIFACTS_TOKEN=… bun run live      # read every live/fixtures.json entry
 ```
