@@ -5,10 +5,11 @@ import {
   isTextContentType,
   mediaType,
   quotePath,
+  sha256Hex,
   stripServedPage,
 } from "./content.js";
-import { type CallOptions, isFailure, openSession, type Session } from "./http.js";
-import { type ArtifactRef, artifactUrl, parseArtifactRef } from "./ids.js";
+import { type CallOptions, isFailure, openArtifact, type Session } from "./http.js";
+import { type ArtifactRef, artifactUrl } from "./ids.js";
 import { type Failure, invalid, type Result } from "./result.js";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -77,11 +78,6 @@ const readerFrom = (
         maxFileBytes: options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
         fatal: null,
       };
-
-const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
-  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
 
 const decode = (entry: ManifestEntry, got: Extract<Got, { kind: "ok" }>): ArtifactFile => {
   const header = got.headers.get("content-type");
@@ -213,19 +209,16 @@ export const readArtifact = async (
   id: string,
   options: ReadOptions = {},
 ): Promise<Result<{ artifact: Artifact }>> => {
-  const ref = parseArtifactRef(id);
-  if (ref === null) {
-    return invalid("not a claude.ai artifact link or id");
-  }
   for (const limit of [options.maxFileBytes, options.maxTotalBytes]) {
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0)) {
       return invalid("maxFileBytes and maxTotalBytes must be non-negative whole numbers");
     }
   }
-  const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
-  if (isFailure(session)) {
-    return session;
+  const target = openArtifact(token, id, options, DEFAULT_TIMEOUT_MS);
+  if (isFailure(target)) {
+    return target;
   }
+  const { session, ref } = target;
   const booted = await boot(session, ref);
   if (isFailure(booted)) {
     return booted;

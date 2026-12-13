@@ -69,6 +69,11 @@ export const isTextContentType = (contentType: string): boolean =>
 
 const encoder = new TextEncoder();
 
+export const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
 const hasUnsafeChar = (part: string): boolean => {
   for (let i = 0; i < part.length; i++) {
     const code = part.charCodeAt(i);

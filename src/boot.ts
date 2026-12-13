@@ -1,4 +1,3 @@
-import { failureOf } from "./failures.js";
 import { isRecord, numberField, recordField, stringField } from "./guards.js";
 import { callApi, isFailure, type Session } from "./http.js";
 import { type ArtifactRef, isVersionId } from "./ids.js";
@@ -46,7 +45,7 @@ const manifestEntry = (file: unknown): ManifestEntry | null => {
       };
 };
 
-export const parseBoot = (body: unknown): Boot | null => {
+const parseBoot = (body: unknown): Boot | null => {
   if (!isRecord(body)) {
     return null;
   }
@@ -86,9 +85,6 @@ export const boot = async (session: Session, ref: ArtifactRef): Promise<Boot | F
   const answer = await callApi(session, "GET", `/api/frame/${ref.uuid}?${query.toString()}`);
   if (isFailure(answer)) {
     return answer;
-  }
-  if (answer.status < 200 || answer.status >= 300) {
-    return failureOf(answer, [session.token]);
   }
   return (
     parseBoot(answer.body) ??

@@ -1,10 +1,7 @@
-import { failureOf } from "./failures.js";
 import { isRecord, type JsonRecord, recordField, stringField } from "./guards.js";
-import { callApi, type CallOptions, isFailure, openSession, type Session } from "./http.js";
-import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.js";
+import { callApi, type CallOptions, isFailure, openArtifact, type Session } from "./http.js";
+import { isUuid } from "./ids.js";
 import { type Failure, invalid, type Result, unexpected } from "./result.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
 
 export type Sharing = {
   /** owner (private), users (named people), org, or public. */
@@ -80,20 +77,25 @@ const patch = (body: JsonRecord | null): Result<{ body: JsonRecord | null }> => 
   body,
 });
 
-const permPath = (ref: ArtifactRef): string => `/api/frame/perm/${ref.uuid}`;
-
-const fetchSettings = async (session: Session, ref: ArtifactRef): Promise<Settings | Failure> => {
-  const answer = await callApi(session, "GET", permPath(ref));
+const fetchSettings = async (
+  token: string,
+  id: string,
+  options: CallOptions,
+): Promise<{ session: Session; path: string; settings: Settings } | Failure> => {
+  const target = openArtifact(token, id, options);
+  if (isFailure(target)) {
+    return target;
+  }
+  const { session, ref } = target;
+  const path = `/api/frame/perm/${ref.uuid}`;
+  const answer = await callApi(session, "GET", path);
   if (isFailure(answer)) {
     return answer;
   }
-  if (answer.status < 200 || answer.status >= 300) {
-    return failureOf(answer, [session.token]);
-  }
-  return (
-    parseSettings(answer.body) ??
-    unexpected("the sharing settings came back malformed", answer.status)
-  );
+  const settings = parseSettings(answer.body);
+  return settings === null
+    ? unexpected("the sharing settings came back malformed", answer.status)
+    : { session, path, settings };
 };
 
 /**
@@ -154,16 +156,8 @@ export const getSharing = async (
   id: string,
   options: CallOptions = {},
 ): Promise<Result<{ sharing: Sharing }>> => {
-  const ref = parseArtifactRef(id);
-  if (ref === null) {
-    return invalid("not a claude.ai artifact link or id");
-  }
-  const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
-  if (isFailure(session)) {
-    return session;
-  }
-  const settings = await fetchSettings(session, ref);
-  return isFailure(settings) ? settings : { ok: true, sharing: settings.sharing };
+  const current = await fetchSettings(token, id, options);
+  return isFailure(current) ? current : { ok: true, sharing: current.settings.sharing };
 };
 
 /** Narrow who an artifact is shared with: read, change, write back only if nobody changed it meanwhile. */
@@ -173,18 +167,11 @@ export const shareArtifact = async (
   change: SharingChange,
   options: CallOptions = {},
 ): Promise<Result<{ sharing: Sharing; changed: boolean }>> => {
-  const ref = parseArtifactRef(id);
-  if (ref === null) {
-    return invalid("not a claude.ai artifact link or id");
+  const current = await fetchSettings(token, id, options);
+  if (isFailure(current)) {
+    return current;
   }
-  const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
-  if (isFailure(session)) {
-    return session;
-  }
-  const settings = await fetchSettings(session, ref);
-  if (isFailure(settings)) {
-    return settings;
-  }
+  const { session, path, settings } = current;
   const plan = planSharingChange(settings, change);
   if (!plan.ok) {
     return plan;
@@ -192,15 +179,12 @@ export const shareArtifact = async (
   if (plan.body === null) {
     return { ok: true, sharing: settings.sharing, changed: false };
   }
-  const answer = await callApi(session, "PATCH", permPath(ref), {
+  const answer = await callApi(session, "PATCH", path, {
     body: plan.body,
     headers: { "If-Match": settings.sharing.version },
   });
   if (isFailure(answer)) {
     return answer;
-  }
-  if (answer.status < 200 || answer.status >= 300) {
-    return failureOf(answer, [token]);
   }
   const updated = parseSettings(answer.body);
   return updated === null

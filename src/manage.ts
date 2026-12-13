@@ -1,10 +1,7 @@
-import { failureOf } from "./failures.js";
 import { isRecord, recordField, stringField } from "./guards.js";
-import { type Answer, callApi, type CallOptions, isFailure, openSession } from "./http.js";
+import { callApi, type CallOptions, isFailure, openArtifact, openSession } from "./http.js";
 import { artifactUrl, isVersionId, parseArtifactRef } from "./ids.js";
-import { type Failure, invalid, type Result, unexpected } from "./result.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
+import { invalid, type Result, unexpected } from "./result.js";
 
 export type ArtifactVersion = {
   id: string;
@@ -34,33 +31,17 @@ export type ListOptions = CallOptions & {
   pageToken?: string;
 };
 
-const answered = async (
-  token: string,
-  options: CallOptions,
-  method: "GET" | "DELETE",
-  path: string,
-): Promise<Answer | Failure> => {
-  const session = openSession(token, options, DEFAULT_TIMEOUT_MS);
-  if (isFailure(session)) {
-    return session;
-  }
-  const answer = await callApi(session, method, path);
-  return isFailure(answer) || (answer.status >= 200 && answer.status < 300)
-    ? answer
-    : failureOf(answer, [token]);
-};
-
 /** Version history, newest first. Only the artifact's owner may list it. */
 export const listVersions = async (
   token: string,
   id: string,
   options: CallOptions = {},
 ): Promise<Result<{ versions: ArtifactVersion[] }>> => {
-  const ref = parseArtifactRef(id);
-  if (ref === null) {
-    return invalid("not a claude.ai artifact link or id");
+  const target = openArtifact(token, id, options);
+  if (isFailure(target)) {
+    return target;
   }
-  const answer = await answered(token, options, "GET", `/api/frame/versions/${ref.uuid}`);
+  const answer = await callApi(target.session, "GET", `/api/frame/versions/${target.ref.uuid}`);
   if (isFailure(answer)) {
     return answer;
   }
@@ -124,7 +105,11 @@ export const listArtifacts = async (
   if (options.pageToken !== undefined) {
     query.set("page_token", options.pageToken);
   }
-  const answer = await answered(token, options, "GET", `/api/frame/artifacts?${query.toString()}`);
+  const session = openSession(token, options);
+  if (isFailure(session)) {
+    return session;
+  }
+  const answer = await callApi(session, "GET", `/api/frame/artifacts?${query.toString()}`);
   if (isFailure(answer)) {
     return answer;
   }
@@ -146,10 +131,10 @@ export const deleteArtifact = async (
   id: string,
   options: CallOptions = {},
 ): Promise<Result<object>> => {
-  const ref = parseArtifactRef(id);
-  if (ref === null) {
-    return invalid("not a claude.ai artifact link or id");
+  const target = openArtifact(token, id, options);
+  if (isFailure(target)) {
+    return target;
   }
-  const answer = await answered(token, options, "DELETE", `/api/frame/${ref.uuid}`);
+  const answer = await callApi(target.session, "DELETE", `/api/frame/${target.ref.uuid}`);
   return isFailure(answer) ? answer : { ok: true };
 };

@@ -1,3 +1,5 @@
+import { failureOf } from "./failures.js";
+import { type ArtifactRef, parseArtifactRef } from "./ids.js";
 import { type Failure, invalid, unexpected } from "./result.js";
 
 /** The Claude Code release whose artifact protocol this library follows. */
@@ -38,7 +40,7 @@ const TIMEOUT_MAX_MS = 2_147_483_647;
 export const openSession = (
   token: string,
   options: CallOptions,
-  defaultTimeoutMs: number,
+  defaultTimeoutMs = 30_000,
 ): Session | Failure => {
   const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > TIMEOUT_MAX_MS) {
@@ -60,6 +62,20 @@ export const openSession = (
 };
 
 export const isFailure = (value: object): value is Failure => "reason" in value;
+
+export const openArtifact = (
+  token: string,
+  id: string,
+  options: CallOptions,
+  defaultTimeoutMs?: number,
+): { session: Session; ref: ArtifactRef } | Failure => {
+  const ref = parseArtifactRef(id);
+  if (ref === null) {
+    return invalid("not a claude.ai artifact link or id");
+  }
+  const session = openSession(token, options, defaultTimeoutMs);
+  return isFailure(session) ? session : { session, ref };
+};
 
 /** A failed fetch as a typed failure; a caller's abort is rethrown as-is. */
 export const transportFailure = (session: Session, host: string): Failure => {
@@ -150,11 +166,15 @@ const parseBody = (bytes: Uint8Array): unknown => {
   }
 };
 
-export const callApi = async (
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Init = { body?: unknown; headers?: Record<string, string> };
+
+// Deploy alone needs the raw status, headers and refusal codes to decide whether to resend.
+export const sendApi = async (
   session: Session,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: Method,
   path: string,
-  init: { body?: unknown; headers?: Record<string, string> } = {},
+  init: Init,
 ): Promise<Answer | Failure> => {
   try {
     const response = await session.fetch(`${API_ORIGIN}${path}`, {
@@ -181,4 +201,16 @@ export const callApi = async (
   } catch {
     return transportFailure(session, "api.anthropic.com");
   }
+};
+
+export const callApi = async (
+  session: Session,
+  method: Method,
+  path: string,
+  init: Init = {},
+): Promise<Answer | Failure> => {
+  const answer = await sendApi(session, method, path, init);
+  return isFailure(answer) || (answer.status >= 200 && answer.status < 300)
+    ? answer
+    : failureOf(answer, [session.token]);
 };
