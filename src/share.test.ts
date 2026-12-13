@@ -90,6 +90,23 @@ test.each<[string, ReturnType<typeof settings>, SharingChange]>([
   expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
 });
 
+test.each([
+  { read: {} },
+  { read: { mode: "users", users: [FELIX, 42] } },
+  { read: { mode: "users" } },
+  { version: "" },
+  { version: "*" },
+  { viewers: "unknown" },
+])("never writes back malformed sharing settings: %p", async (bad) => {
+  const { fetch, calls } = fakeFetch(() =>
+    json(200, settings({ mode: "users", users: [FELIX] }, bad)),
+  );
+  expect(await shareArtifact(TOKEN, UUID, { remove: [FELIX] }, { fetch })).toMatchObject({
+    reason: "unexpected",
+  });
+  expect(calls.map((call) => call.method)).toEqual(["GET"]);
+});
+
 test("a change made meanwhile is a conflict", async () => {
   const { fetch } = fakeFetch((call) =>
     call.method === "PATCH"

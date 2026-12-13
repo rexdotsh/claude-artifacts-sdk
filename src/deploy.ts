@@ -11,19 +11,29 @@ const BUSY_ATTEMPTS = 3;
 const WAIT_MAX_MS = 20_000;
 const RATE_WAIT_MAX_MS = 30_000;
 
-export type Deployed = { ref: ArtifactRef; version: string | null; replayed: boolean };
+export type Deployed = {
+  ref: ArtifactRef;
+  version: string | null;
+  replayed: boolean;
+  status: number;
+};
 
 export type Body = Record<string, unknown> & { slug?: string };
 
-const parseDeployed = (answer: Answer, secrets: readonly string[]): Deployed | Failure => {
+const parseDeployed = (
+  answer: Answer,
+  slug: string | undefined,
+  secrets: readonly string[],
+): Deployed | Failure => {
   const { body } = answer;
-  const slug = isRecord(body) ? stringField(body, "slug") : null;
-  const ref = slug !== null && isUuid(slug) ? parseArtifactRef(slug) : null;
-  if (!isRecord(body) || ref === null) {
+  const id = isRecord(body) ? stringField(body, "slug") : null;
+  const ref = id !== null && isUuid(id) ? parseArtifactRef(id) : null;
+  if (!isRecord(body) || ref === null || (slug !== undefined && id !== slug)) {
     return unexpected("the publish answer was malformed", answer.status);
   }
   return {
     ref,
+    status: answer.status,
     version: versionIdIn(stringField(body, "version"), secrets),
     replayed: body["replayed"] === true,
   };
@@ -65,7 +75,7 @@ export const deploy = async (session: Session, body: Body): Promise<Deployed | F
       continue;
     }
     if (answer.status >= 200 && answer.status < 300) {
-      return parseDeployed(answer, [session.token]);
+      return parseDeployed(answer, body.slug, [session.token]);
     }
     const codes = errorCodes(answer);
     const retryAfter = retryAfterSeconds(answer.headers);

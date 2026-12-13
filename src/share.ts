@@ -1,5 +1,5 @@
 import { failureOf } from "./failures.js";
-import { isRecord, type JsonRecord, recordField, stringField, stringList } from "./guards.js";
+import { isRecord, type JsonRecord, recordField, stringField } from "./guards.js";
 import { callApi, type CallOptions, isFailure, openSession, type Session } from "./http.js";
 import { type ArtifactRef, isUuid, parseArtifactRef } from "./ids.js";
 import { type Failure, invalid, type Result, unexpected } from "./result.js";
@@ -25,11 +25,20 @@ export type Sharing = {
  */
 export type SharingChange = { audience: "private" } | { remove: readonly string[] };
 
-type Settings = { raw: JsonRecord; sharing: Sharing };
+type Settings = { frozen: boolean; sharing: Sharing };
 
-const lower = (values: readonly string[]): string[] => values.map((value) => value.toLowerCase());
-const sameList = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
+const accounts = (value: unknown): string[] | null => {
+  if (value == null) {
+    return [];
+  }
+  if (
+    !Array.isArray(value) ||
+    !value.every((id): id is string => typeof id === "string" && isUuid(id.toLowerCase()))
+  ) {
+    return null;
+  }
+  return value.map((id) => id.toLowerCase());
+};
 
 const parseSettings = (body: unknown): Settings | null => {
   if (!isRecord(body)) {
@@ -37,16 +46,29 @@ const parseSettings = (body: unknown): Settings | null => {
   }
   const read = recordField(body, "read");
   const version = stringField(body, "version");
-  if (read === null || version === null) {
+  if (read === null || !version?.trim() || version.trim() === "*") {
+    return null;
+  }
+  const audience = stringField(read, "mode");
+  const people = accounts(read["users"]);
+  const viewers = accounts(body["viewers"]);
+  const commenters = accounts(body["commenters"]);
+  if (
+    !audience ||
+    people === null ||
+    viewers === null ||
+    commenters === null ||
+    (audience === "users" && people.length === 0)
+  ) {
     return null;
   }
   return {
-    raw: body,
+    frozen: body["readModeFrozen"] === true,
     sharing: {
-      audience: stringField(read, "mode") ?? "owner",
-      people: lower(stringList(read["users"])),
-      viewers: lower(stringList(body["viewers"])),
-      commenters: lower(stringList(body["commenters"])),
+      audience,
+      people,
+      viewers,
+      commenters,
       owner: stringField(body, "owner_account")?.toLowerCase() ?? null,
       version,
     },
@@ -82,9 +104,9 @@ const planSharingChange = (
   settings: Settings,
   change: SharingChange,
 ): Result<{ body: JsonRecord | null }> => {
-  const { raw, sharing } = settings;
+  const { sharing } = settings;
   const mode = sharing.audience;
-  if (raw["readModeFrozen"] === true) {
+  if (settings.frozen) {
     return invalid(
       "this artifact's audience can't be changed through the API; use the Share menu on claude.ai",
     );
@@ -100,7 +122,7 @@ const planSharingChange = (
       mode === "owner" ? null : { read: { mode: "owner", users: [] }, viewers: [], commenters: [] },
     );
   }
-  const remove = lower(change.remove.map((id) => id.trim()));
+  const remove = change.remove.map((id) => id.trim().toLowerCase());
   const bad = remove.find((id) => !isUuid(id));
   if (bad !== undefined) {
     return invalid(`${JSON.stringify(bad)} is not an account UUID`);
@@ -112,16 +134,18 @@ const planSharingChange = (
   const kept = (list: readonly string[]): string[] => list.filter((id) => !remove.includes(id));
   const newPeople = kept(people);
   const newMode = mode === "org" ? "org" : newPeople.length > 0 ? "users" : "owner";
-  const body: Record<string, unknown> = { read: { mode: newMode, users: newPeople } };
-  if (!sameList(kept(sharing.viewers), sharing.viewers)) {
-    body["viewers"] = kept(sharing.viewers);
+  const viewers = kept(sharing.viewers);
+  const commenters = kept(sharing.commenters);
+  const changedViewers = viewers.length !== sharing.viewers.length;
+  const changedCommenters = commenters.length !== sharing.commenters.length;
+  if (newPeople.length === people.length && !changedViewers && !changedCommenters) {
+    return patch(null);
   }
-  if (!sameList(kept(sharing.commenters), sharing.commenters)) {
-    body["commenters"] = kept(sharing.commenters);
-  }
-  const unchanged =
-    sameList(newPeople, people) && newMode === mode && Object.keys(body).length === 1;
-  return patch(unchanged ? null : body);
+  return patch({
+    read: { mode: newMode, users: newPeople },
+    ...(changedViewers && { viewers }),
+    ...(changedCommenters && { commenters }),
+  });
 };
 
 /** Who an artifact is shared with. Only its owner (or an editor) may read this. */
