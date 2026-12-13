@@ -1,3 +1,5 @@
+import { stringField } from "./guards.js";
+
 /** Content types the server takes as a raw UTF-8 string; any other goes base64 (Claude Code 2.1.337). */
 export const WIRE_TEXT_TYPES: ReadonlySet<string> = new Set([
   "text/html",
@@ -55,7 +57,7 @@ export const mediaType = (contentType: string): string =>
 export const contentTypeForPath = (path: string): string | null => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
-  return dot === -1 ? null : (EXTENSION_TYPES[name.slice(dot + 1).toLowerCase()] ?? null);
+  return dot === -1 ? null : stringField(EXTENSION_TYPES, name.slice(dot + 1).toLowerCase());
 };
 
 /** Whether a media type is text, so a read returns it as a string. */

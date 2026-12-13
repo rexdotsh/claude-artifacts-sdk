@@ -6,12 +6,12 @@ import type { Failure, PlanCap } from "./result.js";
 const CODE_RE = /^[a-z][a-z0-9_.-]{0,63}$/;
 const TRAILING_CODE_RE = / \[([a-z][a-z0-9_.-]{0,63})\]$/;
 // Claude Code 2.1.337's cap codes, and the older ones the CLI knows.
-const PLAN_CAPS: Readonly<Record<string, PlanCap>> = {
-  frame_daily_publish_cap_reached: "daily_new",
-  frame_daily_push_cap_reached: "daily_pushes",
-  daily_new: "daily_new",
-  daily_pushes: "daily_pushes",
-};
+const PLAN_CAPS = new Map<string, PlanCap>([
+  ["frame_daily_publish_cap_reached", "daily_new"],
+  ["frame_daily_push_cap_reached", "daily_pushes"],
+  ["daily_new", "daily_new"],
+  ["daily_pushes", "daily_pushes"],
+]);
 
 export const retryAfterSeconds = (headers: Headers): number | null => {
   const value = headers.get("retry-after")?.trim();
@@ -117,7 +117,8 @@ export const failureOf = (answer: Answer, secrets: readonly string[]): Failure =
     };
   }
   if (status === 429) {
-    const planCap = codes.map((code) => PLAN_CAPS[code]).find((cap) => cap !== undefined) ?? null;
+    const planCap =
+      codes.map((code) => PLAN_CAPS.get(code)).find((cap) => cap !== undefined) ?? null;
     return {
       ok: false,
       reason: "rate_limited",
