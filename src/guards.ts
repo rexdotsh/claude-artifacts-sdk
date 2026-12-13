@@ -17,6 +17,3 @@ export const recordField = (record: JsonRecord, key: string): JsonRecord | null 
   const value = record[key];
   return isRecord(value) ? value : null;
 };
-
-export const stringList = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];

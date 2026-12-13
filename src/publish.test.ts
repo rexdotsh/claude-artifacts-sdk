@@ -102,6 +102,21 @@ test("splits a big manifest so each request stays within 256 entries, each part 
   expect(Object.keys(second?.["manifest"] ?? {})).toHaveLength(44);
 });
 
+test.each([
+  ["a different artifact", { slug: NEW_UUID, version: "v2" }],
+  ["no usable version", { slug: UUID }],
+])("stops a multipart update when the server returns %s", async (_name, answer) => {
+  const files = Array.from({ length: 257 }, (_, i) => ({ path: `${i}.txt`, content: "x" }));
+  const { fetch, calls } = fakeFetch(() => json(200, answer));
+  const result = await publishArtifact(
+    TOKEN,
+    { id: UUID, baseVersion: "v1", title: "t", files },
+    { fetch },
+  );
+  expect(result).toMatchObject({ reason: "unexpected" });
+  expect(deploys(calls)).toHaveLength(1);
+});
+
 test("an update patches onto the live version and keeps its title when neither is given", async () => {
   const { fetch, calls } = fakeFetch((call) =>
     call.method === "GET" ? json(200, memberBoot) : json(200, { slug: UUID, version: "v2" }),

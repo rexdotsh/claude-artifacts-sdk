@@ -154,12 +154,10 @@ export const publishArtifact = async (
     const body: Body = {
       ...meta,
       manifest: Object.fromEntries(part),
-      mode: deployed === null ? mode : "patch",
-      ...(deployed === null ? slug !== null && { slug } : { slug: deployed.ref.uuid }),
-      ...(deployed === null
-        ? baseVersion !== null && { baseVersion }
-        : deployed.version !== null && { baseVersion: deployed.version }),
-      ...(deployed === null && input.force === true && { force: true }),
+      mode: index === 0 ? mode : "patch",
+      ...(slug !== null && { slug }),
+      ...(baseVersion !== null && { baseVersion }),
+      ...(index === 0 && input.force === true && { force: true }),
     };
     const result = await deploy(session, body);
     if (isFailure(result)) {
@@ -171,6 +169,14 @@ export const publishArtifact = async (
           };
     }
     deployed = result;
+    slug = deployed.ref.uuid;
+    baseVersion = deployed.version;
+    if (baseVersion === null && index + 1 < parts.length) {
+      return unexpected(
+        `the publish returned no version; read ${artifactUrl(deployed.ref)} before publishing the remaining files`,
+        deployed.status,
+      );
+    }
   }
   if (deployed === null) {
     return unexpected("nothing was sent", 0);
