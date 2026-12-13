@@ -20,6 +20,24 @@ const isContentHost = (call: Call): boolean =>
 const sha256 = (data: string): string => new Bun.CryptoHasher("sha256").update(data).digest("hex");
 
 test.each([
+  ["a refusal code", json(403, { reason: TOKEN }), "refused"],
+  ["a refusal header", json(403, {}, { "x-frame-refusal": TOKEN }), "refused"],
+  ["the asset credential", json(200, { ...memberBoot, assetToken: TOKEN }), "unexpected"],
+  ["the title", json(200, { ...memberBoot, title: `Bearer ${TOKEN}` }), "unexpected"],
+  [
+    "a malformed asset credential",
+    json(200, { ...memberBoot, assetToken: "\ud800" }),
+    "unexpected",
+  ],
+])("never forwards or returns a credential echoed in %s", async (_name, response, reason) => {
+  const { fetch, calls } = fakeFetch(() => response.clone());
+  const result = await readArtifact(TOKEN, UUID, { fetch });
+  expect(result).toMatchObject({ ok: false, reason });
+  expect(JSON.stringify(result)).not.toContain(TOKEN);
+  expect(calls.some(isContentHost)).toBe(false);
+});
+
+test.each([
   ["404 not found", text(404, "not found\n"), { reason: "not_found", neverPublished: false }],
   ["404 never published", text(404, "no version"), { reason: "not_found", neverPublished: true }],
   ["401 expired token", json(401, expiredTokenBody), { reason: "unauthorized" }],

@@ -56,6 +56,9 @@ export const parseBoot = (body: unknown): Boot | null => {
   }
   const perm = recordField(body, "perm");
   const token = stringField(body, "assetToken");
+  if (token !== null && /[\uD800-\uDFFF]/u.test(token)) {
+    return null;
+  }
   const mode = stringField(body, "mode");
   const files = Array.isArray(body["files"]) ? body["files"] : [];
   return {
